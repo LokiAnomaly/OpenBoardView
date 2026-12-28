@@ -4,13 +4,16 @@ A rewrite of OpenBoardView in C# with Avalonia. The C++ program in `../src` is u
 
 Works so far:
 
-- BRD, BRD2, GenCAD (.cad) and FZ files. Encrypted FZ files need your key, entered under Settings.
+- BRD, BRD2, BDV, BVR, BVR3, GenCAD and panel .cad, CST, ASC, FZ and CAE files. Encrypted FZ and CAE files need
+  your key, entered under Settings.
+- Notes on a board (right-click), stored like the original's, so existing ones show up.
+- Mirroring, the net web, and keyboard controls.
 - Part outlines, part and net lists, finding a part or net by name, selecting a pin to show its net.
 - Pan, zoom, rotate and flip, recent files, drag and drop.
 - The Mica backdrop on Windows 11.
 
-Not ported yet: the other file formats (including the other kind of .cad), annotations, settings, keybindings,
-background images and the PDF link.
+Not ported yet: Altium (AD) and XZZPCB files, colour themes, custom key bindings, background images and the PDF
+link.
 
 ```
 dotnet run --project tests/OpenBoardView.Tests

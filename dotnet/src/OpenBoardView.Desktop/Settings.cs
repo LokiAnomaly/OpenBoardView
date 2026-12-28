@@ -6,6 +6,8 @@ namespace OpenBoardView.Desktop;
 public sealed class Settings
 {
     public string FzKey { get; set; } = "";
+    public string CaeKey { get; set; } = "";
+    public bool ShowNetWeb { get; set; }
     /// <summary>Newest first.</summary>
     public List<string> RecentFiles { get; set; } = [];
 

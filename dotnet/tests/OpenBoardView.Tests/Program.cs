@@ -7,11 +7,11 @@ if (args is ["--dump", var dumpPath, ..])
 {
     var f = BoardLoader.Load(dumpPath, FzReader.ParseKey(args.ElementAtOrDefault(2)));
     var o = new StringBuilder();
-    var full = dumpPath.EndsWith(".cad") || dumpPath.EndsWith(".fz");
+    var full = !dumpPath.EndsWith(".brd") && !dumpPath.EndsWith(".brd2");
     foreach (var p in f.Outline) o.Append($"O {p.X} {p.Y}\n");
     foreach (var (a, b) in f.Segments) o.Append($"S {a.X} {a.Y} {b.X} {b.Y}\n");
     foreach (var p in f.Parts)
-        o.Append($"P {p.Name} {(int)p.Side} {(p.ThroughHole && p.Name != "..." ? 1 : 0)}{(full ? "" : $" {p.PinIndex}")} {p.P1.X} {p.P1.Y} {p.P2.X} {p.P2.Y}\n");
+        o.Append($"P {p.Name} {(int)p.Side} {(p.ThroughHole ? 1 : 0)}{(full ? "" : $" {p.PinIndex}")} {p.P1.X} {p.P1.Y} {p.P2.X} {p.P2.Y}\n");
     foreach (var p in f.Pins)
         o.Append($"I {p.Position.X} {p.Position.Y} {p.Probe} {p.Part} {(int)p.Side} {p.Net}" +
                  (full ? $" {p.Number ?? "-"} {p.Name ?? "-"} {p.Radius.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)}" : "") + "\n");
@@ -100,6 +100,38 @@ Check("parts with coinciding pins do not fail", Shape("U2", (5, 5), (5, 5), (5, 
 Check("natural order", new[] { "R10", "r2", "C1", "R2A" }.Order(NaturalOrder.Instance).SequenceEqual(["C1", "r2", "R2A", "R10"]));
 Check("part list is filtered and sorted", board.PartList("c1").Select(c => c.Name).SequenceEqual(["C1", "C10", "C11", "C12"]));
 Check("net list is filtered", board.NetList("i2c").Select(n => n.Key).SequenceEqual(["I2C_SCL", "I2C_SDA"]));
+
+foreach (var (sample, parts, pins) in new[]
+         {
+             ("demo.bdv", 2, 3), ("demo-long.bdv", 1, 199), ("demo.bvr", 2, 3), ("demo.bvr3", 2, 3),
+             ("demo-panel.cad", 2, 3), ("demo.cst", 4, 4), ("asc/pins.asc", 2, 3),
+         })
+{
+    var loaded = BoardLoader.Load(Path.Combine(samples, sample));
+    Check($"{sample} loads", loaded.Parts.Count == parts && loaded.Pins.Count == pins && new Board(loaded).Bounds.Width > 0);
+}
+Check("CAE takes its own key, not an FZ key", !FzReader.IsValidKey(fzKey, cae: true));
+
+var folder = Directory.CreateTempSubdirectory().FullName;
+var notes = new AnnotationStore(Path.Combine(folder, "my.board.brd"));
+Check("annotation database is named like the original's", notes.DatabasePath.EndsWith("my.board_brd.sqlite3"));
+Check("reading does not create a database", notes.Load().Count == 0 && !File.Exists(notes.DatabasePath));
+notes.Add(1, -50, 70, "GND", "U1", "A1", "kurz gegen Masse – \"C5\"");
+notes.Add(0, 1, 2, "", "", "", "second");
+var saved = notes.Load();
+Check("annotations are saved", saved.Count == 2 && saved[0] is { Side: 1, X: -50, Y: 70, Part: "U1" } && saved[0].Note.EndsWith("\"C5\""));
+notes.Update(saved[0].Id, "changed");
+notes.Remove(saved[1].Id);
+Check("annotations can be changed and removed", notes.Load() is [{ Note: "changed" }]);
+Directory.Delete(folder, true);
+
+var mirrored = new ViewTransform();
+mirrored.Resize(800, 600);
+mirrored.Mirror();
+mirrored.Rotate(-1);
+var (mx, my) = mirrored.ToScreen(12, 34);
+var back = mirrored.ToBoard(mx, my);
+Check("mirrored and turned view maps back", mirrored.Rotation == 3 && Math.Abs(back.X - 12) < 1e-9 && Math.Abs(back.Y - 34) < 1e-9);
 
 var rejected = false;
 try { BoardLoader.Read("hello"u8.ToArray()); } catch (InvalidDataException) { rejected = true; }

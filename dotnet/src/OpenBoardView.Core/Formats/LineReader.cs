@@ -48,14 +48,49 @@ internal ref struct LineReader(ReadOnlySpan<byte> line)
         return (int)(negative ? -value : value);
     }
 
+    /// <summary>The next number with decimals, or 0 without moving if there is none.</summary>
+    public double Real()
+    {
+        var i = _at;
+        while (i < _line.Length && IsSpace(_line[i])) i++;
+        var first = i;
+        while (i < _line.Length && _line[i] is >= (byte)'0' and <= (byte)'9' or (byte)'.' or (byte)'-' or (byte)'+' or (byte)'e' or (byte)'E') i++;
+        if (!double.TryParse(_line[first..i], System.Globalization.CultureInfo.InvariantCulture, out var value)) return 0;
+        _at = i;
+        return value;
+    }
+
+    public bool AtEnd => _at >= _line.Length;
+
+    public int Position => _at;
+
+    public void Skip(byte character)
+    {
+        if (_at < _line.Length && _line[_at] == character) _at++;
+    }
+
+    /// <summary>A name that may contain single spaces and ends at two.</summary>
+    public string WordUntilTwoSpaces()
+    {
+        SkipSpace();
+        var start = _at;
+        while (_at + 1 < _line.Length && !(IsSpace(_line[_at]) && IsSpace(_line[_at + 1]))) _at++;
+        if (_at + 1 >= _line.Length) _at = _line.Length;
+        return Decode(_line[start.._at]);
+    }
+
+    public static string Decode(ReadOnlySpan<byte> bytes)
+    {
+        try { return StrictUtf8.GetString(bytes); }
+        catch (DecoderFallbackException) { return Encoding.Latin1.GetString(bytes); }
+    }
+
     /// <summary>The next word. Text that is not UTF-8 is read as Latin-1.</summary>
     public string Word()
     {
         SkipSpace();
         var start = _at;
         while (_at < _line.Length && !IsSpace(_line[_at])) _at++;
-        var word = _line[start.._at];
-        try { return StrictUtf8.GetString(word); }
-        catch (DecoderFallbackException) { return Encoding.Latin1.GetString(word); }
+        return Decode(_line[start.._at]);
     }
 }

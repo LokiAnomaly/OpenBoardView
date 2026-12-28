@@ -12,6 +12,13 @@ public sealed class ViewTransform
     public int Rotation { get; private set; }
     public bool BottomSide { get; private set; }
 
+    /// <summary>Left and right swapped, on either side of the board.</summary>
+    public bool Mirrored { get; private set; }
+
+    private int Horizontal => BottomSide ^ Mirrored ? -1 : 1;
+
+    public void Mirror() => Mirrored = !Mirrored;
+
     public void Resize(double width, double height) => (Width, Height) = (width, height);
 
     public void Fit(Bounds b)
@@ -30,7 +37,7 @@ public sealed class ViewTransform
 
     public (double X, double Y) ToScreen(double x, double y)
     {
-        var dx = (x - CenterX) * Scale * (BottomSide ? -1 : 1);
+        var dx = (x - CenterX) * Scale * Horizontal;
         var dy = -(y - CenterY) * Scale;
         (dx, dy) = Rotation switch { 1 => (-dy, dx), 2 => (-dx, -dy), 3 => (dy, -dx), _ => (dx, dy) };
         return (dx + Width / 2, dy + Height / 2);
@@ -40,7 +47,7 @@ public sealed class ViewTransform
     {
         double dx = screenX - Width / 2, dy = screenY - Height / 2;
         (dx, dy) = Rotation switch { 1 => (dy, -dx), 2 => (-dx, -dy), 3 => (-dy, dx), _ => (dx, dy) };
-        return (CenterX + dx / Scale * (BottomSide ? -1 : 1), CenterY - dy / Scale);
+        return (CenterX + dx / Scale * Horizontal, CenterY - dy / Scale);
     }
 
     /// <summary>Moves the picture by a distance in screen pixels.</summary>
@@ -59,7 +66,7 @@ public sealed class ViewTransform
 
     public void Flip() => BottomSide = !BottomSide;
 
-    public void Rotate() => Rotation = (Rotation + 1) % 4;
+    public void Rotate(int quarterTurns = 1) => Rotation = ((Rotation + quarterTurns) % 4 + 4) % 4;
 
     public void CenterOn(double x, double y) => (CenterX, CenterY) = (x, y);
 

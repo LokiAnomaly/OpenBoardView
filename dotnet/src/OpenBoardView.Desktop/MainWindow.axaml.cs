@@ -14,6 +14,8 @@ public partial class MainWindow : Window
     private readonly string? _startFile;
     private readonly bool _smokeTest;
     private readonly Settings _settings = Settings.Load();
+    private AnnotationStore? _notes;
+    private NoteTarget? _note;
 
     public MainWindow() : this(null, false) { }
 
@@ -22,6 +24,10 @@ public partial class MainWindow : Window
         (_startFile, _smokeTest) = (startFile, smokeTest);
         InitializeComponent();
         FzKeyBox.Text = _settings.FzKey;
+        CaeKeyBox.Text = _settings.CaeKey;
+        NetWebBox.IsChecked = _settings.ShowNetWeb;
+        View.ShowNetWeb = _settings.ShowNetWeb;
+        View.NoteRequested += EditNote;
         // Mica where Windows 11 offers it, otherwise the theme's normal background.
         TransparencyLevelHint = [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
         View.Selected += text => Info.Text = text;
@@ -60,13 +66,16 @@ public partial class MainWindow : Window
     {
         try
         {
-            var file = BoardLoader.Load(path, FzReader.ParseKey(_settings.FzKey));
+            var file = BoardLoader.Load(path, FzReader.ParseKey(_settings.FzKey), FzReader.ParseKey(_settings.CaeKey));
             View.Board = new Board(file);
             Title = $"{Path.GetFileName(path)} - OpenBoardView";
             Status.Text = $"{View.Board.Components.Count(c => !c.IsTestPads)} parts\n{file.Pins.Count} pins";
             Info.Text = string.Join(" ", file.Warnings);
             FillParts();
             FillNets();
+            OnCancelNote(this, new RoutedEventArgs());
+            _notes = new AnnotationStore(Path.GetFullPath(path));
+            ChangeNotes(_ => { });
             if (!_smokeTest) Remember(path);
             return true;
         }
@@ -82,7 +91,7 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open a board file",
-            FileTypeFilter = [new FilePickerFileType("Board files") { Patterns = ["*.brd", "*.brd2", "*.cad", "*.fz"] }, FilePickerFileTypes.All],
+            FileTypeFilter = [new FilePickerFileType("Board files") { Patterns = ["*.brd", "*.brd2", "*.cad", "*.fz", "*.cae", "*.bdv", "*.bvr", "*.bvr3", "*.cst", "*.asc", "*.bom"] }, FilePickerFileTypes.All],
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) LoadBoard(path);
     }
@@ -103,11 +112,32 @@ public partial class MainWindow : Window
             Search.Focus();
         }
         else if (control || e.Source is TextBox || !BoardPage.IsVisible) return;
-        else if (e.Key == Key.Space) View.Flip();
-        else if (e.Key == Key.R) View.Rotate();
-        else if (e.Key == Key.F) View.Fit();
-        else if (e.Key == Key.Escape) View.ClearSelection();
-        else return;
+        else
+        {
+            const double step = 60; // pixels
+            switch (e.Key)
+            {
+                case Key.Space: View.Flip(); break;
+                case Key.M: View.Mirror(); break;
+                case Key.R or Key.OemPeriod: View.Rotate(); break;
+                case Key.OemComma: View.Rotate(-1); break;
+                case Key.F or Key.X: View.Fit(); break;
+                case Key.P: View.TogglePins(); break;
+                case Key.W: View.Pan(0, step); break;
+                case Key.S: View.Pan(0, -step); break;
+                case Key.A: View.Pan(step, 0); break;
+                case Key.D: View.Pan(-step, 0); break;
+                case Key.OemPlus or Key.Add: View.Zoom(1.2); break;
+                case Key.OemMinus or Key.Subtract: View.Zoom(1 / 1.2); break;
+                case Key.K: Nav.SelectedIndex = 1; break;
+                case Key.L: Nav.SelectedIndex = 2; break;
+                case Key.Escape:
+                    View.ClearSelection();
+                    OnCancelNote(this, new RoutedEventArgs());
+                    break;
+                default: return;
+            }
+        }
         e.Handled = true;
     }
 
@@ -186,6 +216,7 @@ public partial class MainWindow : Window
 
     private void OnFlip(object? sender, RoutedEventArgs e) => View.Flip();
     private void OnRotate(object? sender, RoutedEventArgs e) => View.Rotate();
+    private void OnMirror(object? sender, RoutedEventArgs e) => View.Mirror();
     private void OnFit(object? sender, RoutedEventArgs e) => View.Fit();
 
     private void OnNavigate(object? sender, SelectionChangedEventArgs e)
@@ -205,14 +236,93 @@ public partial class MainWindow : Window
             return;
         }
         _settings.FzKey = text;
+        KeyStatus.Text = SaveSettings() ?? "Saved.";
+    }
+
+    private void OnSaveCaeKey(object? sender, RoutedEventArgs e)
+    {
+        var text = CaeKeyBox.Text?.Trim() ?? "";
+        if (text.Length > 0 && !FzReader.IsValidKey(FzReader.ParseKey(text), cae: true))
+        {
+            CaeKeyStatus.Text = "That is not a valid CAE key. It was not saved.";
+            return;
+        }
+        _settings.CaeKey = text;
+        CaeKeyStatus.Text = SaveSettings() ?? "Saved.";
+    }
+
+    private void OnNetWeb(object? sender, RoutedEventArgs e)
+    {
+        var show = NetWebBox.IsChecked == true;
+        View.ShowNetWeb = show;
+        if (show == _settings.ShowNetWeb) return;
+        _settings.ShowNetWeb = show;
+        if (SaveSettings() is { } error) Info.Text = error;
+    }
+
+    /// <returns>Null, or why the settings could not be saved.</returns>
+    private string? SaveSettings()
+    {
         try
         {
             _settings.Save();
-            KeyStatus.Text = "Saved.";
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            KeyStatus.Text = $"Could not save: {ex.Message}";
+            return $"Could not save: {ex.Message}";
+        }
+    }
+
+    private void EditNote(NoteTarget target)
+    {
+        _note = target;
+        NoteTitle.Text = string.Join("  ", new[] { target.Existing is null ? "New note" : "Note", target.Part,
+            target.Pin.Length > 0 ? $"pin {target.Pin}" : "", target.Net }.Where(t => t.Length > 0));
+        NoteText.Text = target.Existing?.Note ?? "";
+        DeleteNoteButton.IsVisible = target.Existing is not null;
+        NotePanel.IsVisible = true;
+        Dispatcher.UIThread.Post(() => NoteText.Focus());
+    }
+
+    private void OnSaveNote(object? sender, RoutedEventArgs e)
+    {
+        if (_note is not { } note || string.IsNullOrWhiteSpace(NoteText.Text)) return;
+        var text = NoteText.Text.Trim();
+        if (ChangeNotes(store =>
+            {
+                if (note.Existing is { } existing) store.Update(existing.Id, text);
+                else store.Add(note.Side, note.X, note.Y, note.Net, note.Part, note.Pin, text);
+            }))
+            OnCancelNote(sender, e);
+    }
+
+    private void OnDeleteNote(object? sender, RoutedEventArgs e)
+    {
+        if (_note?.Existing is not { } existing) return;
+        if (ChangeNotes(store => store.Remove(existing.Id))) OnCancelNote(sender, e);
+    }
+
+    private void OnCancelNote(object? sender, RoutedEventArgs e)
+    {
+        _note = null;
+        NotePanel.IsVisible = false;
+    }
+
+    /// <summary>Makes a change and shows the notes as they are afterwards.</summary>
+    private bool ChangeNotes(Action<AnnotationStore> change)
+    {
+        if (_notes is null) return false;
+        try
+        {
+            change(_notes);
+            View.Notes = _notes.Load();
+            return true;
+        }
+        catch (Exception ex) // such as a read-only folder or a missing SQLite
+        {
+            Info.Text = ex.Message;
+            return false;
         }
     }
 }

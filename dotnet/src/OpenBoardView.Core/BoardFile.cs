@@ -54,4 +54,13 @@ public sealed class BoardFile
     public List<Nail> Nails { get; } = [];
     /// <summary>Problems that did not stop the file from loading.</summary>
     public List<string> Warnings { get; } = [];
+
+    /// <summary>A rectangle for formats that have no outline.</summary>
+    internal static void OutlineAroundPins(BoardFile file, int margin)
+    {
+        if (file.Pins.Count == 0) throw new InvalidDataException("The file has no pins.");
+        var b = Core.Bounds.Of(file.Pins.Select(p => p.Position).ToList());
+        int l = (int)b.Left - margin, r = (int)b.Right + margin, d = (int)b.Bottom - margin, u = (int)b.Top + margin;
+        file.Outline.AddRange([new(l, d), new(r, d), new(r, u), new(l, u), new(l, d)]);
+    }
 }

@@ -27,7 +27,16 @@ public sealed class BoardView : Control
     private static readonly IPen UnconnectedPen = new Pen(Brush("#aaaaaa"));
     private static readonly IPen SelectedPen = new Pen(Brush("#00ff00"), 2);
 
+    private static readonly IPen DimPinPen = new Pen(Brush("#4d4040ff"));
+    private static readonly IPen DimUnconnectedPen = new Pen(Brush("#4daaaaaa"));
+    private static readonly IPen WebPen = new Pen(Brush("#8000ff00"));
+    private static readonly IBrush NoteBox = Brush("#cccc22");
+    private static readonly IPen NotePen = new Pen(Brush("#ffffff"));
+
     private readonly ViewTransform _view = new();
+    private Pin? _pin;
+    private IReadOnlyList<Annotation> _notes = [];
+    private bool _showPins = true, _showNetWeb;
     private Board? _board;
     private Component? _part;
     private string? _net;
@@ -42,6 +51,21 @@ public sealed class BoardView : Control
 
     public event Action<string>? Selected;
 
+    /// <summary>A note was clicked, or a place was right-clicked to add one.</summary>
+    public event Action<NoteTarget>? NoteRequested;
+
+    public IReadOnlyList<Annotation> Notes
+    {
+        get => _notes;
+        set { _notes = value; InvalidateVisual(); }
+    }
+
+    public bool ShowNetWeb
+    {
+        get => _showNetWeb;
+        set { _showNetWeb = value; InvalidateVisual(); }
+    }
+
     public bool HasDrawn { get; private set; }
 
     public Board? Board
@@ -49,14 +73,18 @@ public sealed class BoardView : Control
         get => _board;
         set
         {
-            (_board, _part, _net, _needsFit, HasDrawn) = (value, null, null, true, false);
+            (_board, _part, _net, _pin, _notes, _needsFit, HasDrawn) = (value, null, null, null, [], true, false);
             InvalidateVisual();
         }
     }
 
     public void Fit() { _needsFit = true; InvalidateVisual(); }
     public void Flip() { _view.Flip(); InvalidateVisual(); }
-    public void Rotate() { _view.Rotate(); InvalidateVisual(); }
+    public void Rotate(int quarterTurns = 1) { _view.Rotate(quarterTurns); InvalidateVisual(); }
+    public void Mirror() { _view.Mirror(); InvalidateVisual(); }
+    public void TogglePins() { _showPins = !_showPins; InvalidateVisual(); }
+    public void Pan(double dx, double dy) { _view.Pan(dx, dy); InvalidateVisual(); }
+    public void Zoom(double factor) { _view.Zoom(factor, Bounds.Width / 2, Bounds.Height / 2); InvalidateVisual(); }
 
     /// <summary>Highlights a part, or failing that a net, and brings it into view.</summary>
     public bool Find(string name) => FindPart(name) || FindNet(name);
@@ -64,7 +92,7 @@ public sealed class BoardView : Control
     public bool FindPart(string name)
     {
         if (_board?.FindComponent(name) is not { } part) return false;
-        (_part, _net) = (part, null);
+        (_part, _net, _pin) = (part, null, null);
         Show(part.Part.Side, part.Bounds);
         Selected?.Invoke($"{part.Name}: {part.Pins.Count} pins  {part.Part.ManufacturerCode}");
         return true;
@@ -74,7 +102,7 @@ public sealed class BoardView : Control
     {
         var pins = _board?.Nets[name].ToList();
         if (pins is null || pins.Count == 0) return false;
-        (_part, _net) = (null, pins[0].Net);
+        (_part, _net, _pin) = (null, pins[0].Net, null);
         // Stay on this side if the net can be seen here.
         var side = pins.Any(p => _view.Shows(p.Side)) ? _view.BottomSide ? Side.Bottom : Side.Top : pins[0].Side;
         Show(side, AreaOf(pins.Where(p => p.Side == Side.Both || p.Side == side)));
@@ -84,7 +112,7 @@ public sealed class BoardView : Control
 
     public void ClearSelection()
     {
-        (_part, _net) = (null, null);
+        (_part, _net, _pin) = (null, null, null);
         Selected?.Invoke("");
         InvalidateVisual();
     }
@@ -122,7 +150,14 @@ public sealed class BoardView : Control
             if (ScreenBox(part).Intersects(visible)) DrawPart(context, part);
         }
 
-        foreach (var pin in _board.Pins)
+        if (_showNetWeb && _pin is not null && _net is not null)
+        {
+            var from = Screen(_pin.Position.X, _pin.Position.Y);
+            foreach (var other in _board.Nets[_net])
+                if (_view.Shows(other.Side)) context.DrawLine(WebPen, from, Screen(other.Position.X, other.Position.Y));
+        }
+
+        foreach (var pin in _showPins ? _board.Pins : [])
         {
             if (!_view.Shows(pin.Side)) continue;
             var at = Screen(pin.Position.X, pin.Position.Y);
@@ -131,7 +166,11 @@ public sealed class BoardView : Control
             var fill = sameNet ? SameNet
                 : _board.ComponentOf(pin).IsTestPads ? TestPad
                 : pin.Net is "GND" or "GROUND" ? Ground : null;
-            var pen = sameNet ? SelectedPen : Board.IsConnected(pin.Net) ? PinPen : UnconnectedPen;
+            // With a net selected, the other pins step back.
+            var dim = _net is not null && !sameNet;
+            var pen = sameNet ? SelectedPen
+                : Board.IsConnected(pin.Net) ? (dim ? DimPinPen : PinPen)
+                : dim ? DimUnconnectedPen : UnconnectedPen;
             var radius = Math.Max(1.5, pin.Radius * _view.Scale);
             context.DrawEllipse(fill, pen, at, radius, radius);
             if (radius > 16) DrawCentred(context, pin.Net, at, Math.Min(12, radius / 3), Brushes.White);
@@ -148,6 +187,7 @@ public sealed class BoardView : Control
             if (fitted >= 6) DrawCentred(context, part.Name, box.Center, fitted, PartText);
         }
         if (_part is not null && _view.Shows(_part.Part.Side)) DrawLabel(context, _part);
+        DrawNotes(context);
         HasDrawn = true;
     }
 
@@ -182,6 +222,65 @@ public sealed class BoardView : Control
         var at = new Point(box.Center.X - text.Width / 2, box.Top - text.Height - 6);
         context.FillRectangle(FoundLabel, new Rect(at.X - 3, at.Y - 1, text.Width + 6, text.Height + 2));
         context.DrawText(text, at);
+    }
+
+    private int CurrentSide => _view.BottomSide ? 1 : 0;
+
+    private static Rect NoteRect(Point at) => new(at.X + 8, at.Y - 20, 12, 12);
+
+    private void DrawNotes(DrawingContext context)
+    {
+        foreach (var note in _notes)
+        {
+            if (note.Side != CurrentSide) continue;
+            var at = Screen(note.X, note.Y);
+            var box = NoteRect(at);
+            context.DrawLine(NotePen, at, box.BottomLeft);
+            context.DrawEllipse(NoteBox, null, at, 2.5, 2.5);
+            context.DrawRectangle(NoteBox, NotePen, box);
+        }
+    }
+
+    private Annotation? NoteAt(Point at) =>
+        _notes.LastOrDefault(n => n.Side == CurrentSide && NoteRect(Screen(n.X, n.Y)).Inflate(3).Contains(at));
+
+    private Pin? PinAt(Point at)
+    {
+        var (x, y) = _view.ToBoard(at.X, at.Y);
+        var reach = 6 / _view.Scale;
+        return _board?.Pins
+            .Where(p => _view.Shows(p.Side))
+            .Select(p => (Pin: p, Distance: Math.Sqrt(Math.Pow(p.Position.X - x, 2) + Math.Pow(p.Position.Y - y, 2))))
+            .Where(p => p.Distance <= Math.Max(p.Pin.Radius, reach))
+            .OrderBy(p => p.Distance)
+            .Select(p => p.Pin)
+            .FirstOrDefault();
+    }
+
+    private Component? PartAt(Point at) => _board?.Components
+        .Where(c => !c.IsTestPads && _view.Shows(c.Part.Side))
+        .Select(c => (Part: c, Box: ScreenBox(c)))
+        .Where(c => c.Box.Contains(at))
+        .OrderBy(c => c.Box.Width * c.Box.Height)
+        .Select(c => c.Part)
+        .FirstOrDefault();
+
+    private void RequestNote(Point at)
+    {
+        if (_board is null) return;
+        if (NoteAt(at) is { } existing)
+        {
+            NoteRequested?.Invoke(new NoteTarget(existing, existing.Side, existing.X, existing.Y,
+                existing.Net, existing.Part, existing.Pin));
+            return;
+        }
+        var pin = PinAt(at);
+        var part = pin is null ? PartAt(at) : _board.ComponentOf(pin);
+        var (x, y) = _view.ToBoard(at.X, at.Y);
+        NoteRequested?.Invoke(new NoteTarget(null, CurrentSide,
+            pin?.Position.X ?? (int)x, pin?.Position.Y ?? (int)y,
+            pin?.Net ?? "", part is null || part.IsTestPads ? "" : part.Name,
+            pin?.Name ?? pin?.Number ?? ""));
     }
 
     private void DrawOutline(DrawingContext context)
@@ -225,7 +324,9 @@ public sealed class BoardView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        var buttons = e.GetCurrentPoint(this).Properties;
+        if (buttons.IsRightButtonPressed) RequestNote(e.GetPosition(this));
+        if (!buttons.IsLeftButtonPressed) return;
         Focus();
         _pressed = _last = e.GetPosition(this);
         _dragging = false;
@@ -265,26 +366,18 @@ public sealed class BoardView : Control
     private void Select(Point at)
     {
         if (_board is null) return;
-        var (x, y) = _view.ToBoard(at.X, at.Y);
-        var reach = 6 / _view.Scale;
-        var pin = _board.Pins
-            .Where(p => _view.Shows(p.Side))
-            .Select(p => (Pin: p, Distance: Math.Sqrt(Math.Pow(p.Position.X - x, 2) + Math.Pow(p.Position.Y - y, 2))))
-            .Where(p => p.Distance <= Math.Max(p.Pin.Radius, reach))
-            .OrderBy(p => p.Distance)
-            .Select(p => p.Pin)
-            .FirstOrDefault();
+        if (NoteAt(at) is not null)
+        {
+            RequestNote(at);
+            return;
+        }
+        var pin = PinAt(at);
+        _pin = pin;
         if (pin is null)
         {
             // Not on a pin: take the smallest part under the pointer.
             _net = null;
-            _part = _board.Components
-                .Where(c => !c.IsTestPads && _view.Shows(c.Part.Side))
-                .Select(c => (Part: c, Box: ScreenBox(c)))
-                .Where(c => c.Box.Contains(at))
-                .OrderBy(c => c.Box.Width * c.Box.Height)
-                .Select(c => c.Part)
-                .FirstOrDefault();
+            _part = PartAt(at);
             Selected?.Invoke(_part is null ? "" : $"{_part.Name}: {_part.Pins.Count} pins  {_part.Part.ManufacturerCode}");
         }
         else
@@ -317,3 +410,6 @@ public sealed class BoardView : Control
 
     private static SolidColorBrush Brush(string colour) => new(Color.Parse(colour));
 }
+
+/// <param name="Existing">The note that was clicked, or null for a new one.</param>
+public sealed record NoteTarget(Annotation? Existing, int Side, int X, int Y, string Net, string Part, string Pin);

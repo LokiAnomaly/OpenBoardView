@@ -54,11 +54,23 @@
             <Button Name="RecentButton" Content="Recent" Margin="0,0,8,0"/>
             <Button DockPanel.Dock="Right" Content="Fit" Click="OnFit" Margin="8,0,0,0"/>
             <Button DockPanel.Dock="Right" Content="Rotate" Click="OnRotate" Margin="8,0,0,0"/>
+            <Button DockPanel.Dock="Right" Content="Mirror" Click="OnMirror" Margin="8,0,0,0"/>
             <Button DockPanel.Dock="Right" Content="Flip" Click="OnFlip" Margin="8,0,0,0"/>
             <TextBox Name="Search" PlaceholderText="Part or net name, then Enter" KeyDown="OnSearch"/>
           </DockPanel>
         </Border>
         <TextBlock Name="Info" DockPanel.Dock="Bottom" Classes="note" Margin="0,8,0,0"/>
+        <Border Name="NotePanel" DockPanel.Dock="Bottom" Classes="card" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+          <StackPanel Spacing="8">
+            <TextBlock Name="NoteTitle" Classes="note"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Cancel" Click="OnCancelNote" Margin="8,0,0,0"/>
+              <Button Name="DeleteNoteButton" DockPanel.Dock="Right" Content="Delete" Click="OnDeleteNote" Margin="8,0,0,0"/>
+              <Button DockPanel.Dock="Right" Content="Save" Click="OnSaveNote" Margin="8,0,0,0"/>
+              <TextBox Name="NoteText" PlaceholderText="Note" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
         <Border Classes="card" Padding="0" Margin="0" ClipToBounds="True">
           <local:BoardView x:Name="View"/>
         </Border>
@@ -82,7 +94,8 @@
         </Border>
       </DockPanel>
 
-      <StackPanel Name="SettingsPage" IsVisible="False">
+      <ScrollViewer Name="SettingsPage" IsVisible="False">
+      <StackPanel>
         <TextBlock Classes="title" Text="Settings"/>
         <Border Classes="card">
           <StackPanel Spacing="8">
@@ -95,7 +108,22 @@
             </StackPanel>
           </StackPanel>
         </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="CAE key" FontWeight="SemiBold"/>
+            <TextBlock Classes="note" Text="Needed for encrypted ASRock .cae files."/>
+            <TextBox Name="CaeKeyBox" AcceptsReturn="True" TextWrapping="Wrap" Height="100"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Save" Click="OnSaveCaeKey"/>
+              <TextBlock Name="CaeKeyStatus" Classes="note" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <CheckBox Name="NetWebBox" Content="Draw lines from the selected pin to the rest of its net" IsCheckedChanged="OnNetWeb"/>
+        </Border>
       </StackPanel>
+      </ScrollViewer>
 
       <StackPanel Name="AboutPage" IsVisible="False">
         <TextBlock Classes="title" Text="About"/>
@@ -103,7 +131,7 @@
           <StackPanel Spacing="4">
             <TextBlock Text="OpenBoardView, C# edition" FontWeight="SemiBold"/>
             <TextBlock TextWrapping="Wrap" Text="Based on OpenBoardView by Chloridite and contributors (MIT)."/>
-            <TextBlock Classes="note" Text="Left drag: pan. Wheel: zoom. Click a pin: show its net. Click a part: select it. Space: flip. R: rotate. F: fit. Ctrl+O: open. Ctrl+F: search. Esc: clear the selection. In the lists, double-click or press Enter to show an entry. You can drop a board file on the window."/>
+            <TextBlock Classes="note" Text="Left drag or WASD: pan. Wheel or + and -: zoom. Click a pin: show its net. Click a part: select it. Right-click: add or edit a note. Space: flip. M: mirror. R or . : turn right. , : turn left. P: show or hide pins. F or X: fit. L: nets. K: parts. Ctrl+O: open. Ctrl+F: search. Esc: clear the selection. You can drop a board file on the window."/>
           </StackPanel>
         </Border>
       </StackPanel>

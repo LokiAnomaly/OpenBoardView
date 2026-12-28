@@ -12,7 +12,8 @@ namespace OpenBoardView.Core.Formats;
 public static class FzReader
 {
     public const int KeyWords = 44;
-    private const string KeyParity = "01101010001001101101000111000100010001001101";
+    private const string FzParity = "01101010001001101101000111000100010001001101";
+    private const string CaeParity = "10100101111110000111010110001000101011011100";
 
     /// <summary>Reads a key written as 44 numbers such as "0x12345678, 0x9abcdef0, …".</summary>
     public static uint[]? ParseKey(string? text)
@@ -28,19 +29,21 @@ public static class FzReader
         return key;
     }
 
-    public static bool IsValidKey(uint[]? key) =>
+    /// <param name="cae">ASRock .cae files are built the same way but take a different key.</param>
+    public static bool IsValidKey(uint[]? key, bool cae = false) =>
         key is { Length: KeyWords } &&
-        !key.Where((word, i) => (~BitOperations.PopCount(word) & 1) != KeyParity[i] - '0').Any();
+        !key.Where((word, i) => (~BitOperations.PopCount(word) & 1) != (cae ? CaeParity : FzParity)[i] - '0').Any();
 
-    public static BoardFile Read(byte[] data, uint[]? key = null)
+    public static BoardFile Read(byte[] data, uint[]? key = null, bool cae = false)
     {
         if (data.Length <= 6) throw new InvalidDataException("The file is too short.");
         var buffer = (byte[])data.Clone();
         // A few files are only compressed, not encrypted.
         if (!(buffer[4] == 0x78 && buffer[5] is 0x9c or 0xda))
         {
-            if (!IsValidKey(key))
-                throw new InvalidDataException("This FZ file is encrypted. Enter a valid FZ key under Settings.");
+            var kind = cae ? "CAE" : "FZ";
+            if (!IsValidKey(key, cae))
+                throw new InvalidDataException($"This {kind} file is encrypted. Enter a valid {kind} key under Settings.");
             Decrypt(buffer, key!);
         }
 
@@ -167,10 +170,7 @@ public static class FzReader
         for (var i = 0; i < file.Pins.Count; i++) file.Parts[file.Pins[i].Part - 1].PinIndex = i;
         AddManufacturerCodes(file, ids, description);
 
-        const int margin = 20;
-        var b = Bounds.Of(file.Pins.Select(p => p.Position).ToList());
-        int l = (int)b.Left - margin, r = (int)b.Right + margin, d = (int)b.Bottom - margin, u = (int)b.Top + margin;
-        file.Outline.AddRange([new(l, d), new(r, d), new(r, u), new(l, u), new(l, d)]);
+        BoardFile.OutlineAroundPins(file, 20);
         return file;
     }
 
