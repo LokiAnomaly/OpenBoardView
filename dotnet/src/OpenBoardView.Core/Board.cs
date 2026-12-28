@@ -33,17 +33,19 @@ public sealed class Board
         }).ToList();
         Nets = file.Pins.Where(p => IsConnected(p.Net)).ToLookup(p => p.Net, StringComparer.OrdinalIgnoreCase);
 
+        Segments = file.Segments;
         Outline = file.Outline;
-        if (Outline.Count < 3)
+        if (Outline.Count < 3 && Segments.Count < 3)
         {
             var b = Bounds.Of(file.Pins.Select(p => p.Position).ToList());
             int l = (int)b.Left - Margin, r = (int)b.Right + Margin, d = (int)b.Bottom - Margin, u = (int)b.Top + Margin;
             Outline = [new(l, d), new(r, d), new(r, u), new(l, u), new(l, d)];
         }
-        Bounds = Bounds.Of(Outline);
+        Bounds = Bounds.Of([.. Outline, .. Segments.SelectMany(s => new[] { s.From, s.To })]);
     }
 
     public IReadOnlyList<BoardPoint> Outline { get; }
+    public IReadOnlyList<(BoardPoint From, BoardPoint To)> Segments { get; }
     public IReadOnlyList<Pin> Pins { get; }
     public IReadOnlyList<Component> Components { get; }
     public ILookup<string, Pin> Nets { get; }

@@ -3,7 +3,7 @@ name: C# build
 on:
   push:
     tags: ["v*"]
-    branches: [master, csharp-avalonia]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 

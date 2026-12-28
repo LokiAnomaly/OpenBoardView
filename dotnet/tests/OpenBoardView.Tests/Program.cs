@@ -2,14 +2,19 @@ using System.Text;
 using OpenBoardView.Core;
 using OpenBoardView.Core.Formats;
 
-// "--dump <file>" prints what was read, for comparison with the C++ readers.
-if (args is ["--dump", var dumpPath])
+// "--dump <file> [fz key]" prints what was read, for comparison with the C++ readers.
+if (args is ["--dump", var dumpPath, ..])
 {
-    var f = BoardLoader.Load(dumpPath);
+    var f = BoardLoader.Load(dumpPath, FzReader.ParseKey(args.ElementAtOrDefault(2)));
     var o = new StringBuilder();
+    var full = dumpPath.EndsWith(".cad") || dumpPath.EndsWith(".fz");
     foreach (var p in f.Outline) o.Append($"O {p.X} {p.Y}\n");
-    foreach (var p in f.Parts) o.Append($"P {p.Name} {(int)p.Side} {(p.ThroughHole && p.Name != "..." ? 1 : 0)} {p.PinIndex} {p.P1.X} {p.P1.Y} {p.P2.X} {p.P2.Y}\n");
-    foreach (var p in f.Pins) o.Append($"I {p.Position.X} {p.Position.Y} {p.Probe} {p.Part} {(int)p.Side} {p.Net}\n");
+    foreach (var (a, b) in f.Segments) o.Append($"S {a.X} {a.Y} {b.X} {b.Y}\n");
+    foreach (var p in f.Parts)
+        o.Append($"P {p.Name} {(int)p.Side} {(p.ThroughHole && p.Name != "..." ? 1 : 0)}{(full ? "" : $" {p.PinIndex}")} {p.P1.X} {p.P1.Y} {p.P2.X} {p.P2.Y}\n");
+    foreach (var p in f.Pins)
+        o.Append($"I {p.Position.X} {p.Position.Y} {p.Probe} {p.Part} {(int)p.Side} {p.Net}" +
+                 (full ? $" {p.Number ?? "-"} {p.Name ?? "-"} {p.Radius.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)}" : "") + "\n");
     foreach (var n in f.Nails) o.Append($"N {n.Probe} {n.Position.X} {n.Position.Y} {(int)n.Side} {n.Net}\n");
     Console.OutputEncoding = new UTF8Encoding(false);
     Console.Write(o);
@@ -59,6 +64,24 @@ for (var turn = 0; turn < 8; turn++)
     if (turn == 3) view.Flip();
 }
 Check("view transform: all rotations and both sides", roundTrips);
+
+var cad = BoardLoader.Load(Path.Combine(samples, "demo.cad"));
+Check("GenCAD drops the duplicate component", cad.Parts.Count == 7 && cad.Segments.Count > 8);
+Check("GenCAD outline comes from the segments", new Board(cad).Bounds is { Width: 1000, Height: 900 });
+
+var fzKey = FzReader.ParseKey(File.ReadAllText(Path.Combine(samples, "demo.fz.key")));
+var fz = BoardLoader.Load(Path.Combine(samples, "demo.fz"), fzKey);
+Check("encrypted FZ loads with its key", fz.Parts.Count == 2 && fz.Pins.Count == 3 && fz.Parts[1].ManufacturerCode == "CAP 1uF");
+
+string Error(uint[]? key)
+{
+    try { BoardLoader.Load(Path.Combine(samples, "demo.fz"), key); return ""; }
+    catch (InvalidDataException e) { return e.Message; }
+}
+Check("FZ without a key says so", Error(null).Contains("encrypted"));
+var wrong = fzKey!.ToArray();
+wrong[5] ^= 3; // same parity, different key
+Check("FZ with a wrong key is rejected", FzReader.IsValidKey(wrong) && Error(wrong).Length > 0);
 
 var rejected = false;
 try { BoardLoader.Read("hello"u8.ToArray()); } catch (InvalidDataException) { rejected = true; }

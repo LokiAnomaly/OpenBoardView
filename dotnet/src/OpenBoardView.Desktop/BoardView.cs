@@ -65,7 +65,7 @@ public sealed class BoardView : Control
         {
             (_part, _net) = (part, null);
             Show(part.Part.Side, (part.Bounds.Left + part.Bounds.Right) / 2, (part.Bounds.Bottom + part.Bounds.Top) / 2);
-            Selected?.Invoke($"{part.Name}: {part.Pins.Count} pins");
+            Selected?.Invoke($"{part.Name}: {part.Pins.Count} pins  {part.Part.ManufacturerCode}");
             return true;
         }
         var pins = _board.Nets[name].ToList();
@@ -136,6 +136,13 @@ public sealed class BoardView : Control
 
     private void DrawOutline(DrawingContext context)
     {
+        // Separate lines have no order to fill by, so only draw them.
+        if (_board!.Segments.Count >= 3)
+        {
+            foreach (var (from, to) in _board.Segments)
+                context.DrawLine(OutlinePen, Screen(from.X, from.Y), Screen(to.X, to.Y));
+            return;
+        }
         var points = _board!.Outline.Select(p => Screen(p.X, p.Y)).ToList();
         var shape = new StreamGeometry();
         using (var path = shape.Open())
@@ -213,10 +220,18 @@ public sealed class BoardView : Control
             : (_board.ComponentOf(pin), Board.IsConnected(pin.Net) ? pin.Net : null);
         if (_part?.IsTestPads == true) _part = null;
         Selected?.Invoke(pin is null ? ""
-            : $"{_board.ComponentOf(pin).Name}  net {(pin.Net.Length == 0 ? "(none)" : pin.Net)}" +
+            : $"{Describe(_board.ComponentOf(pin), pin)}  net {(pin.Net.Length == 0 ? "(none)" : pin.Net)}" +
               (_net is null ? "" : $"  ({_board.Nets[_net].Count()} pins)"));
         InvalidateVisual();
     }
+
+    private static string Describe(Component part, Pin pin) =>
+        string.Join("  ", new[]
+        {
+            part.Name,
+            (pin.Name ?? pin.Number) is { Length: > 0 } label ? $"pin {label}" : null,
+            part.Part.ManufacturerCode,
+        }.Where(s => !string.IsNullOrEmpty(s)));
 
     private static void DrawCentred(DrawingContext context, string value, Point centre, double size, IBrush brush)
     {

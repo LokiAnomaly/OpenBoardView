@@ -18,6 +18,13 @@
         <ListBoxItem Classes="page">
           <Grid ColumnDefinitions="3,9,Auto,12,*">
             <Border Classes="marker"/>
+            <TextBlock Grid.Column="2" Classes="glyph" Text="&#xE713;"/>
+            <TextBlock Grid.Column="4" Text="Settings" VerticalAlignment="Center"/>
+          </Grid>
+        </ListBoxItem>
+        <ListBoxItem Classes="page">
+          <Grid ColumnDefinitions="3,9,Auto,12,*">
+            <Border Classes="marker"/>
             <TextBlock Grid.Column="2" Classes="glyph" Text="&#xE946;"/>
             <TextBlock Grid.Column="4" Text="About" VerticalAlignment="Center"/>
           </Grid>
@@ -41,6 +48,21 @@
           <local:BoardView x:Name="View"/>
         </Border>
       </DockPanel>
+
+      <StackPanel Name="SettingsPage" IsVisible="False">
+        <TextBlock Classes="title" Text="Settings"/>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="FZ key" FontWeight="SemiBold"/>
+            <TextBlock Classes="note" Text="Needed for encrypted .fz files. Paste the 44 numbers, for example the FZKey value from your obv.conf."/>
+            <TextBox Name="FzKeyBox" AcceptsReturn="True" TextWrapping="Wrap" Height="160"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Save" Click="OnSaveKey"/>
+              <TextBlock Name="KeyStatus" Classes="note" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
 
       <StackPanel Name="AboutPage" IsVisible="False">
         <TextBlock Classes="title" Text="About"/>
