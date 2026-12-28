@@ -10,7 +10,7 @@ public sealed record Bounds(double Left, double Bottom, double Right, double Top
         : new(points.Min(p => p.X), points.Min(p => p.Y), points.Max(p => p.X), points.Max(p => p.Y));
 }
 
-public sealed record Component(Part Part, IReadOnlyList<Pin> Pins, Bounds Bounds)
+public sealed record Component(Part Part, IReadOnlyList<Pin> Pins, Bounds Bounds, PartShape Shape)
 {
     public string Name => Part.Name;
     public bool IsTestPads => Name.StartsWith(BoardFile.TestPadPart, StringComparison.Ordinal);
@@ -29,7 +29,11 @@ public sealed class Board
         {
             var pins = pinsByPart[i + 1].ToList();
             var points = pins.Count > 0 ? pins.Select(p => p.Position).ToList() : [part.P1, part.P2];
-            return new Component(part, pins, Bounds.Of(points));
+            var bounds = Bounds.Of(points);
+            var shape = PartShape.For(part.Name, pins.Select(p => p.Position).ToList(), bounds);
+            // As in the original, the drawn pin size comes from the kind of part, not from the file.
+            foreach (var pin in pins) pin.Radius = shape.PinRadius;
+            return new Component(part, pins, bounds, shape);
         }).ToList();
         Nets = file.Pins.Where(p => IsConnected(p.Net)).ToLookup(p => p.Net, StringComparer.OrdinalIgnoreCase);
 
@@ -55,6 +59,18 @@ public sealed class Board
         net.Length > 0 && !net.StartsWith("UNCONNECTED", StringComparison.Ordinal);
 
     public Component ComponentOf(Pin pin) => Components[pin.Part - 1];
+
+    /// <summary>Parts in natural order (R2 before R10), without the test pads.</summary>
+    public IReadOnlyList<Component> PartList(string filter = "") => Components
+        .Where(c => !c.IsTestPads && c.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(c => c.Name, NaturalOrder.Instance)
+        .ToList();
+
+    /// <summary>Connected nets in natural order.</summary>
+    public IReadOnlyList<IGrouping<string, Pin>> NetList(string filter = "") => Nets
+        .Where(n => n.Key.Contains(filter, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(n => n.Key, NaturalOrder.Instance)
+        .ToList();
 
     public Component? FindComponent(string name) =>
         Components.FirstOrDefault(c => !c.IsTestPads && c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

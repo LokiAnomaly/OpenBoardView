@@ -10,11 +10,12 @@ namespace OpenBoardView.Desktop;
 /// <summary>Draws a board and handles pan, zoom and selection. Colours follow the original's dark scheme.</summary>
 public sealed class BoardView : Control
 {
-    private const double PinRadius = 7;   // mil
-    private const double PartMargin = 15; // mil
-
     private static readonly IBrush Background = Brush("#000000");
     private static readonly IBrush BoardFill = Brush("#2a2a2a");
+    private static readonly IBrush PartFill = Brush("#111111");
+    private static readonly IBrush FoundFill = Brush("#333333");
+    private static readonly IBrush FoundLabel = Brush("#cccc22");
+    private static readonly IPen HullPen = new Pen(Brush("#80808080"));
     private static readonly IBrush PartText = Brush("#c0c0c0");
     private static readonly IBrush TestPad = Brush("#6c5b1f");
     private static readonly IBrush Ground = Brush("#0300c3");
@@ -58,28 +59,43 @@ public sealed class BoardView : Control
     public void Rotate() { _view.Rotate(); InvalidateVisual(); }
 
     /// <summary>Highlights a part, or failing that a net, and brings it into view.</summary>
-    public bool Find(string name)
+    public bool Find(string name) => FindPart(name) || FindNet(name);
+
+    public bool FindPart(string name)
     {
-        if (_board is null) return false;
-        if (_board.FindComponent(name) is { } part)
-        {
-            (_part, _net) = (part, null);
-            Show(part.Part.Side, (part.Bounds.Left + part.Bounds.Right) / 2, (part.Bounds.Bottom + part.Bounds.Top) / 2);
-            Selected?.Invoke($"{part.Name}: {part.Pins.Count} pins  {part.Part.ManufacturerCode}");
-            return true;
-        }
-        var pins = _board.Nets[name].ToList();
-        if (pins.Count == 0) return false;
+        if (_board?.FindComponent(name) is not { } part) return false;
+        (_part, _net) = (part, null);
+        Show(part.Part.Side, part.Bounds);
+        Selected?.Invoke($"{part.Name}: {part.Pins.Count} pins  {part.Part.ManufacturerCode}");
+        return true;
+    }
+
+    public bool FindNet(string name)
+    {
+        var pins = _board?.Nets[name].ToList();
+        if (pins is null || pins.Count == 0) return false;
         (_part, _net) = (null, pins[0].Net);
-        Show(pins[0].Side, pins[0].Position.X, pins[0].Position.Y);
+        // Stay on this side if the net can be seen here.
+        var side = pins.Any(p => _view.Shows(p.Side)) ? _view.BottomSide ? Side.Bottom : Side.Top : pins[0].Side;
+        Show(side, AreaOf(pins.Where(p => p.Side == Side.Both || p.Side == side)));
         Selected?.Invoke($"Net {_net}: {pins.Count} pins");
         return true;
     }
 
-    private void Show(Side side, double x, double y)
+    public void ClearSelection()
+    {
+        (_part, _net) = (null, null);
+        Selected?.Invoke("");
+        InvalidateVisual();
+    }
+
+    private static Core.Bounds AreaOf(IEnumerable<Pin> pins) => Core.Bounds.Of(pins.Select(p => p.Position).ToList());
+
+    private void Show(Side side, Core.Bounds area)
     {
         if (!_view.Shows(side)) _view.Flip();
-        _view.CenterOn(x, y);
+        _view.Focus(area);
+        _needsFit = false;
         InvalidateVisual();
     }
 
@@ -99,14 +115,11 @@ public sealed class BoardView : Control
 
         DrawOutline(context);
         var visible = area.Inflate(20);
-        var radius = Math.Max(1.5, PinRadius * _view.Scale);
 
         foreach (var part in _board.Components)
         {
-            if (part.IsTestPads || !_view.Shows(part.Part.Side)) continue;
-            var box = ScreenBox(part.Bounds);
-            if (!box.Intersects(visible)) continue;
-            context.DrawRectangle(null, part == _part ? FoundPen : PartPen, box);
+            if (part.IsTestPads || !(_view.Shows(part.Part.Side) || part == _part)) continue;
+            if (ScreenBox(part).Intersects(visible)) DrawPart(context, part);
         }
 
         foreach (var pin in _board.Pins)
@@ -119,19 +132,56 @@ public sealed class BoardView : Control
                 : _board.ComponentOf(pin).IsTestPads ? TestPad
                 : pin.Net is "GND" or "GROUND" ? Ground : null;
             var pen = sameNet ? SelectedPen : Board.IsConnected(pin.Net) ? PinPen : UnconnectedPen;
+            var radius = Math.Max(1.5, pin.Radius * _view.Scale);
             context.DrawEllipse(fill, pen, at, radius, radius);
             if (radius > 16) DrawCentred(context, pin.Net, at, Math.Min(12, radius / 3), Brushes.White);
         }
 
-        // Names go on top of the pins, and only where the part is large enough on screen.
+        // Names go on top of the pins, sized to fit the part and left out where they would be unreadable.
         foreach (var part in _board.Components)
         {
-            if (part.IsTestPads || !_view.Shows(part.Part.Side)) continue;
-            var box = ScreenBox(part.Bounds);
-            if (box.Intersects(visible) && (part == _part || box.Width > 30 && box.Height > 12))
-                DrawCentred(context, part.Name, box.Center, 12, part == _part ? Brushes.Yellow : PartText);
+            if (part.IsTestPads || part == _part || !_view.Shows(part.Part.Side)) continue;
+            var box = ScreenBox(part);
+            if (!box.Intersects(visible) || box.Width < 14 || box.Height < 7) continue;
+            var size = Text(part.Name, 12, PartText);
+            var fitted = Math.Min(16, 12 * Math.Min(box.Width * 0.8 / size.Width, box.Height * 0.8 / size.Height));
+            if (fitted >= 6) DrawCentred(context, part.Name, box.Center, fitted, PartText);
         }
+        if (_part is not null && _view.Shows(_part.Part.Side)) DrawLabel(context, _part);
         HasDrawn = true;
+    }
+
+    private void DrawPart(DrawingContext context, Component part)
+    {
+        var shape = part.Shape;
+        var found = part == _part;
+        context.DrawGeometry(found ? FoundFill : PartFill, found ? FoundPen : PartPen, Polygon(shape.Outline));
+        if (shape.Hull.Count > 1) context.DrawGeometry(null, HullPen, Polygon(shape.Hull));
+        if (shape.Circle is { } circle)
+        {
+            var radius = circle.Radius * _view.Scale;
+            context.DrawEllipse(null, HullPen, Screen(circle.Centre.X, circle.Centre.Y), radius, radius);
+        }
+    }
+
+    private StreamGeometry Polygon(IReadOnlyList<PointD> points)
+    {
+        var geometry = new StreamGeometry();
+        using var path = geometry.Open();
+        path.BeginFigure(Screen(points[0].X, points[0].Y), true);
+        for (var i = 1; i < points.Count; i++) path.LineTo(Screen(points[i].X, points[i].Y));
+        path.EndFigure(true);
+        return geometry;
+    }
+
+    /// <summary>The selected part's name, above it.</summary>
+    private void DrawLabel(DrawingContext context, Component part)
+    {
+        var box = ScreenBox(part);
+        var text = Text(part.Name, 13, Brushes.Black);
+        var at = new Point(box.Center.X - text.Width / 2, box.Top - text.Height - 6);
+        context.FillRectangle(FoundLabel, new Rect(at.X - 3, at.Y - 1, text.Width + 6, text.Height + 2));
+        context.DrawText(text, at);
     }
 
     private void DrawOutline(DrawingContext context)
@@ -160,9 +210,17 @@ public sealed class BoardView : Control
         return new Point(sx, sy);
     }
 
-    private Rect ScreenBox(Bounds b) => new Rect(
-        Screen(b.Left - PartMargin, b.Bottom - PartMargin),
-        Screen(b.Right + PartMargin, b.Top + PartMargin)).Normalize();
+    private Rect ScreenBox(Component part)
+    {
+        double left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
+        foreach (var corner in part.Shape.Outline)
+        {
+            var p = Screen(corner.X, corner.Y);
+            (left, top) = (Math.Min(left, p.X), Math.Min(top, p.Y));
+            (right, bottom) = (Math.Max(right, p.X), Math.Max(bottom, p.Y));
+        }
+        return new Rect(left, top, right - left, bottom - top);
+    }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
@@ -208,20 +266,35 @@ public sealed class BoardView : Control
     {
         if (_board is null) return;
         var (x, y) = _view.ToBoard(at.X, at.Y);
-        var reach = Math.Max(PinRadius, 6 / _view.Scale);
+        var reach = 6 / _view.Scale;
         var pin = _board.Pins
             .Where(p => _view.Shows(p.Side))
             .Select(p => (Pin: p, Distance: Math.Sqrt(Math.Pow(p.Position.X - x, 2) + Math.Pow(p.Position.Y - y, 2))))
-            .Where(p => p.Distance <= reach)
+            .Where(p => p.Distance <= Math.Max(p.Pin.Radius, reach))
             .OrderBy(p => p.Distance)
             .Select(p => p.Pin)
             .FirstOrDefault();
-        (_part, _net) = pin is null ? (null, null)
-            : (_board.ComponentOf(pin), Board.IsConnected(pin.Net) ? pin.Net : null);
-        if (_part?.IsTestPads == true) _part = null;
-        Selected?.Invoke(pin is null ? ""
-            : $"{Describe(_board.ComponentOf(pin), pin)}  net {(pin.Net.Length == 0 ? "(none)" : pin.Net)}" +
-              (_net is null ? "" : $"  ({_board.Nets[_net].Count()} pins)"));
+        if (pin is null)
+        {
+            // Not on a pin: take the smallest part under the pointer.
+            _net = null;
+            _part = _board.Components
+                .Where(c => !c.IsTestPads && _view.Shows(c.Part.Side))
+                .Select(c => (Part: c, Box: ScreenBox(c)))
+                .Where(c => c.Box.Contains(at))
+                .OrderBy(c => c.Box.Width * c.Box.Height)
+                .Select(c => c.Part)
+                .FirstOrDefault();
+            Selected?.Invoke(_part is null ? "" : $"{_part.Name}: {_part.Pins.Count} pins  {_part.Part.ManufacturerCode}");
+        }
+        else
+        {
+            var owner = _board.ComponentOf(pin);
+            _part = owner.IsTestPads ? null : owner;
+            _net = Board.IsConnected(pin.Net) ? pin.Net : null;
+            Selected?.Invoke($"{Describe(owner, pin)}  net {(pin.Net.Length == 0 ? "(none)" : pin.Net)}" +
+                (_net is null ? "" : $"  (pins on this net: {_board.Nets[_net].Count()})"));
+        }
         InvalidateVisual();
     }
 

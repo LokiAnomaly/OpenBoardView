@@ -21,6 +21,13 @@ public sealed class ViewTransform
         Scale = w > 0 && h > 0 && Width > 0 && Height > 0 ? Math.Min(Width / w, Height / h) / 1.1 : 1;
     }
 
+    /// <summary>Brings an area into view without zooming in further than <paramref name="maxScale"/>.</summary>
+    public void Focus(Bounds b, double maxScale = 1)
+    {
+        Fit(b);
+        Scale = Math.Min(Scale / 1.5, maxScale);
+    }
+
     public (double X, double Y) ToScreen(double x, double y)
     {
         var dx = (x - CenterX) * Scale * (BottomSide ? -1 : 1);

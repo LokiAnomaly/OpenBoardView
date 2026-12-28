@@ -6,6 +6,15 @@ namespace OpenBoardView.Desktop;
 public sealed class Settings
 {
     public string FzKey { get; set; } = "";
+    /// <summary>Newest first.</summary>
+    public List<string> RecentFiles { get; set; } = [];
+
+    public void AddRecent(string path)
+    {
+        RecentFiles.Remove(path);
+        RecentFiles.Insert(0, path);
+        if (RecentFiles.Count > 10) RecentFiles.RemoveRange(10, RecentFiles.Count - 10);
+    }
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),

@@ -2,10 +2,14 @@
 
 A rewrite of OpenBoardView in C# with Avalonia. The C++ program in `../src` is unchanged.
 
-Works so far: opening BRD, BRD2, GenCAD (.cad) and FZ files (encrypted ones need your key, entered under Settings), pan, zoom, rotate, flip, selecting a pin to show its net, and finding a
-part or net by name. Windows 11 gets the Mica backdrop.
+Works so far:
 
-Not ported yet: the other file formats (including the other kind of .cad), part and net lists, part outlines, annotations, settings, keybindings,
+- BRD, BRD2, GenCAD (.cad) and FZ files. Encrypted FZ files need your key, entered under Settings.
+- Part outlines, part and net lists, finding a part or net by name, selecting a pin to show its net.
+- Pan, zoom, rotate and flip, recent files, drag and drop.
+- The Mica backdrop on Windows 11.
+
+Not ported yet: the other file formats (including the other kind of .cad), annotations, settings, keybindings,
 background images and the PDF link.
 
 ```
