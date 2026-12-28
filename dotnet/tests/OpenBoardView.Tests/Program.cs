@@ -1,0 +1,67 @@
+using System.Text;
+using OpenBoardView.Core;
+using OpenBoardView.Core.Formats;
+
+// "--dump <file>" prints what was read, for comparison with the C++ readers.
+if (args is ["--dump", var dumpPath])
+{
+    var f = BoardLoader.Load(dumpPath);
+    var o = new StringBuilder();
+    foreach (var p in f.Outline) o.Append($"O {p.X} {p.Y}\n");
+    foreach (var p in f.Parts) o.Append($"P {p.Name} {(int)p.Side} {(p.ThroughHole && p.Name != "..." ? 1 : 0)} {p.PinIndex} {p.P1.X} {p.P1.Y} {p.P2.X} {p.P2.Y}\n");
+    foreach (var p in f.Pins) o.Append($"I {p.Position.X} {p.Position.Y} {p.Probe} {p.Part} {(int)p.Side} {p.Net}\n");
+    foreach (var n in f.Nails) o.Append($"N {n.Probe} {n.Position.X} {n.Position.Y} {(int)n.Side} {n.Net}\n");
+    Console.OutputEncoding = new UTF8Encoding(false);
+    Console.Write(o);
+    return 0;
+}
+
+var samples = Path.Combine(AppContext.BaseDirectory, "../../../../../samples");
+var failed = 0;
+void Check(string name, bool ok)
+{
+    Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {name}");
+    if (!ok) failed++;
+}
+
+var brd = BoardLoader.Load(Path.Combine(samples, "demo.brd"));
+Check("BRD counts", brd.Parts.Count == 3 && brd.Pins.Count == 5 && brd.Nails.Count == 2);
+Check("BRD net taken from nail", brd.Pins[2].Net == "LENOVO_NET");
+Check("BRD UTF-8 net name", brd.Nails[1].Net == "MüNET");
+var encoded = BoardLoader.Load(Path.Combine(samples, "demo-encoded.brd"));
+Check("encoded BRD matches plain", encoded.Pins.Select(p => (p.Position, p.Net)).SequenceEqual(brd.Pins.Select(p => (p.Position, p.Net))));
+
+var file = BoardLoader.Load(Path.Combine(samples, "demo.brd2"));
+var board = new Board(file);
+Check("BRD2 loads without warnings", file.Warnings.Count == 0);
+Check("BRD2 pins belong to parts", board.Components.Sum(c => c.Pins.Count) == file.Pins.Count);
+Check("search ignores case", board.FindComponent("u1") is { Pins.Count: 64 });
+Check("nets are grouped", board.Nets["gnd"].Any());
+
+var view = new ViewTransform();
+view.Resize(800, 600);
+view.Fit(board.Bounds);
+var roundTrips = true;
+for (var turn = 0; turn < 8; turn++)
+{
+    var (sx, sy) = view.ToScreen(123, 456);
+    var (x, y) = view.ToBoard(sx, sy);
+    roundTrips &= Math.Abs(x - 123) < 1e-6 && Math.Abs(y - 456) < 1e-6;
+    var under = view.ToBoard(100, 50);
+    view.Zoom(1.5, 100, 50);
+    var after = view.ToBoard(100, 50);
+    roundTrips &= Math.Abs(under.X - after.X) < 1e-6 && Math.Abs(under.Y - after.Y) < 1e-6;
+    var before = view.ToScreen(123, 456);
+    view.Pan(10, -20);
+    var moved = view.ToScreen(123, 456);
+    roundTrips &= Math.Abs(moved.X - before.X - 10) < 1e-6 && Math.Abs(moved.Y - before.Y + 20) < 1e-6;
+    view.Rotate();
+    if (turn == 3) view.Flip();
+}
+Check("view transform: all rotations and both sides", roundTrips);
+
+var rejected = false;
+try { BoardLoader.Read("hello"u8.ToArray()); } catch (InvalidDataException) { rejected = true; }
+Check("unknown file is rejected", rejected);
+
+return failed == 0 ? 0 : 1;

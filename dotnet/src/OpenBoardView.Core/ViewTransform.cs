@@ -1,0 +1,60 @@
+namespace OpenBoardView.Core;
+
+/// <summary>Maps board coordinates (Y up) to screen coordinates (Y down).</summary>
+public sealed class ViewTransform
+{
+    public double CenterX { get; private set; }
+    public double CenterY { get; private set; }
+    public double Scale { get; private set; } = 1;
+    public double Width { get; private set; }
+    public double Height { get; private set; }
+    /// <summary>Quarter turns clockwise.</summary>
+    public int Rotation { get; private set; }
+    public bool BottomSide { get; private set; }
+
+    public void Resize(double width, double height) => (Width, Height) = (width, height);
+
+    public void Fit(Bounds b)
+    {
+        (CenterX, CenterY) = ((b.Left + b.Right) / 2, (b.Bottom + b.Top) / 2);
+        var (w, h) = Rotation % 2 == 0 ? (b.Width, b.Height) : (b.Height, b.Width);
+        Scale = w > 0 && h > 0 && Width > 0 && Height > 0 ? Math.Min(Width / w, Height / h) / 1.1 : 1;
+    }
+
+    public (double X, double Y) ToScreen(double x, double y)
+    {
+        var dx = (x - CenterX) * Scale * (BottomSide ? -1 : 1);
+        var dy = -(y - CenterY) * Scale;
+        (dx, dy) = Rotation switch { 1 => (-dy, dx), 2 => (-dx, -dy), 3 => (dy, -dx), _ => (dx, dy) };
+        return (dx + Width / 2, dy + Height / 2);
+    }
+
+    public (double X, double Y) ToBoard(double screenX, double screenY)
+    {
+        double dx = screenX - Width / 2, dy = screenY - Height / 2;
+        (dx, dy) = Rotation switch { 1 => (dy, -dx), 2 => (-dx, -dy), 3 => (-dy, dx), _ => (dx, dy) };
+        return (CenterX + dx / Scale * (BottomSide ? -1 : 1), CenterY - dy / Scale);
+    }
+
+    /// <summary>Moves the picture by a distance in screen pixels.</summary>
+    public void Pan(double dx, double dy) =>
+        (CenterX, CenterY) = ToBoard(Width / 2 - dx, Height / 2 - dy);
+
+    /// <summary>Zooms while the board point under (x, y) stays there.</summary>
+    public void Zoom(double factor, double x, double y)
+    {
+        var before = ToBoard(x, y);
+        Scale = Math.Clamp(Scale * factor, 0.001, 50);
+        var after = ToBoard(x, y);
+        CenterX += before.X - after.X;
+        CenterY += before.Y - after.Y;
+    }
+
+    public void Flip() => BottomSide = !BottomSide;
+
+    public void Rotate() => Rotation = (Rotation + 1) % 4;
+
+    public void CenterOn(double x, double y) => (CenterX, CenterY) = (x, y);
+
+    public bool Shows(Side side) => side == Side.Both || side == (BottomSide ? Side.Bottom : Side.Top);
+}
