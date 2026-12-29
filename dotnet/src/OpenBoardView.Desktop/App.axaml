@@ -9,12 +9,14 @@
       <FontFamily x:Key="GlyphFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="SolidFill" Color="#FFF3F3F3"/>
           <SolidColorBrush x:Key="CardFill" Color="#B3FFFFFF"/>
           <SolidColorBrush x:Key="CardStroke" Color="#0F000000"/>
           <SolidColorBrush x:Key="SubtleFill" Color="#09000000"/>
           <SolidColorBrush x:Key="SecondaryText" Color="#9E000000"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="SolidFill" Color="#FF202020"/>
           <SolidColorBrush x:Key="CardFill" Color="#0DFFFFFF"/>
           <SolidColorBrush x:Key="CardStroke" Color="#19000000"/>
           <SolidColorBrush x:Key="SubtleFill" Color="#0FFFFFFF"/>
@@ -26,6 +28,17 @@
 
   <Application.Styles>
     <FluentTheme/>
+
+    <!-- Mica only while the window has the focus; otherwise a plain fill. -->
+    <Style Selector="Window.mica">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Window.solid">
+      <Setter Property="Background" Value="{DynamicResource SolidFill}"/>
+    </Style>
+    <Style Selector="Window.collapsed TextBlock.label">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
 
     <Style Selector="TextBlock.title">
       <Setter Property="FontFamily" Value="{StaticResource HeadingFont}"/>

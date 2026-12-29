@@ -9,6 +9,17 @@ public sealed class Settings
     public string CaeKey { get; set; } = "";
     public string XzzKey { get; set; } = "";
     public bool ShowNetWeb { get; set; }
+    public bool ShowPins { get; set; } = true;
+    public bool ShowPinNames { get; set; } = true;
+    public bool ShowPartNames { get; set; } = true;
+    public bool ShowNotes { get; set; } = true;
+    public bool FillParts { get; set; } = true;
+    public bool FillBoard { get; set; } = true;
+    public bool ShowInfoPanel { get; set; } = true;
+    public double InfoPanelWidth { get; set; } = 300;
+    public bool ZoomOnNet { get; set; } = true;
+    public bool PartsOnNet { get; set; } = true;
+    public bool SidebarCollapsed { get; set; }
     public bool LightBoard { get; set; }
     public bool ShowImages { get; set; } = true;
     /// <summary>Board colours that differ from the theme, as RRGGBBAA.</summary>

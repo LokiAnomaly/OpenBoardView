@@ -12,8 +12,10 @@ Works so far:
 - Notes on a board (right-click), stored like the original's, so existing ones show up.
 - Mirroring, the net web, and keyboard controls.
 - Part outlines, part and net lists, finding a part or net by name, selecting a pin to show its net.
+- An info panel with the selected parts and their pins, pin names on the board, hover details and view switches.
+- A menu that folds down to icons.
 - Pan, zoom, rotate and flip, recent files, drag and drop.
-- The Mica backdrop on Windows 11.
+- The Mica backdrop on Windows 11 while the window has the focus.
 
 Not ported: searching from the PDF back to the board (the original's DDE link), and Linux's Evince link.
 

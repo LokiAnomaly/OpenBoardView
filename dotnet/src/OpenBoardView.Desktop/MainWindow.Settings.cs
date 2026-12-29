@@ -16,10 +16,9 @@ public partial class MainWindow
         CaeKeyBox.Text = _settings.CaeKey;
         XzzKeyBox.Text = _settings.XzzKey;
         SumatraBox.Text = _settings.SumatraPath;
-        NetWebBox.IsChecked = _settings.ShowNetWeb;
         LightBox.IsChecked = _settings.LightBoard;
-        View.ShowNetWeb = _settings.ShowNetWeb;
-        View.ShowImages = _settings.ShowImages;
+        ShowViewOptions();
+        SetSidebar(_settings.SidebarCollapsed);
         ApplyColors();
         ApplyKeys();
     }
@@ -125,13 +124,82 @@ public partial class MainWindow
         SumatraStatus.Text = SaveSettings() ?? "Saved.";
     }
 
-    private void OnNetWeb(object? sender, RoutedEventArgs e)
+    private bool _showingOptions, _infoShown;
+
+    private void ShowViewOptions()
     {
-        var show = NetWebBox.IsChecked == true;
-        View.ShowNetWeb = show;
-        if (show == _settings.ShowNetWeb) return;
-        _settings.ShowNetWeb = show;
+        _showingOptions = true;
+        NotesBox.IsChecked = _settings.ShowNotes;
+        NetWebBox.IsChecked = _settings.ShowNetWeb;
+        PinsBox.IsChecked = _settings.ShowPins;
+        PinNamesBox.IsChecked = _settings.ShowPinNames;
+        PartNamesBox.IsChecked = _settings.ShowPartNames;
+        ImageBox.IsChecked = _settings.ShowImages;
+        FillBoardBox.IsChecked = _settings.FillBoard;
+        FillPartsBox.IsChecked = _settings.FillParts;
+        InfoBox.IsChecked = _settings.ShowInfoPanel;
+        ZoomNetBox.IsChecked = _settings.ZoomOnNet;
+        PartsNetBox.IsChecked = _settings.PartsOnNet;
+        _showingOptions = false;
+        ApplyViewOptions();
+    }
+
+    private void OnViewOption(object? sender, RoutedEventArgs e)
+    {
+        if (_showingOptions) return;
+        _settings.ShowNotes = NotesBox.IsChecked == true;
+        _settings.ShowNetWeb = NetWebBox.IsChecked == true;
+        _settings.ShowPins = PinsBox.IsChecked == true;
+        _settings.ShowPinNames = PinNamesBox.IsChecked == true;
+        _settings.ShowPartNames = PartNamesBox.IsChecked == true;
+        _settings.ShowImages = ImageBox.IsChecked == true;
+        _settings.FillBoard = FillBoardBox.IsChecked == true;
+        _settings.FillParts = FillPartsBox.IsChecked == true;
+        _settings.ShowInfoPanel = InfoBox.IsChecked == true;
+        _settings.ZoomOnNet = ZoomNetBox.IsChecked == true;
+        _settings.PartsOnNet = PartsNetBox.IsChecked == true;
+        ApplyViewOptions();
         if (SaveSettings() is { } error) Info.Text = error;
+    }
+
+    private void ApplyViewOptions()
+    {
+        View.ShowNotes = _settings.ShowNotes;
+        View.ShowNetWeb = _settings.ShowNetWeb;
+        View.ShowPins = _settings.ShowPins;
+        View.ShowPinNames = _settings.ShowPinNames;
+        View.ShowPartNames = _settings.ShowPartNames;
+        View.ShowImages = _settings.ShowImages;
+        View.FillBoard = _settings.FillBoard;
+        View.FillParts = _settings.FillParts;
+        View.ZoomOnNet = _settings.ZoomOnNet;
+        View.PartsOnNet = _settings.PartsOnNet;
+        ShowInfoPanel(_settings.ShowInfoPanel);
+    }
+
+    private void ShowInfoPanel(bool show)
+    {
+        var column = BoardArea.ColumnDefinitions[2];
+        // Keep the width the user dragged it to, but not the one the window starts with.
+        if (_infoShown && InfoPanel.IsVisible && column.Width.Value > 0) _settings.InfoPanelWidth = column.Width.Value;
+        column.Width = new GridLength(show ? Math.Clamp(_settings.InfoPanelWidth, 200, 600) : 0);
+        BoardArea.ColumnDefinitions[1].Width = new GridLength(show ? 8 : 0);
+        InfoPanel.IsVisible = InfoSplitter.IsVisible = show;
+        _infoShown = true;
+        if (show) ShowInfo();
+    }
+
+    private void OnToggleSidebar(object? sender, RoutedEventArgs e)
+    {
+        _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
+        SetSidebar(_settings.SidebarCollapsed);
+        if (SaveSettings() is { } error) Info.Text = error;
+    }
+
+    private void SetSidebar(bool collapsed)
+    {
+        Classes.Set("collapsed", collapsed);
+        Root.ColumnDefinitions[0].Width = new GridLength(collapsed ? 56 : 180);
     }
 
     /// <returns>Null, or why the settings could not be saved.</returns>
@@ -210,6 +278,26 @@ public partial class MainWindow
             shortcuts++;
         }
         if (shortcuts > 0) taken.Add("shortcuts");
+
+        var views = 0;
+        void Flag(string name, Action<bool> set)
+        {
+            if (Value(name) is not ("true" or "false")) return;
+            set(Value(name) == "true");
+            views++;
+        }
+        Flag("showAnnotations", v => _settings.ShowNotes = v);
+        Flag("showNetWeb", v => _settings.ShowNetWeb = v);
+        Flag("showPins", v => _settings.ShowPins = v);
+        Flag("showPinName", v => _settings.ShowPinNames = v);
+        Flag("showPartName", v => _settings.ShowPartNames = v);
+        Flag("showBackgroundImage", v => _settings.ShowImages = v);
+        Flag("boardFill", v => _settings.FillBoard = v);
+        Flag("fillParts", v => _settings.FillParts = v);
+        Flag("showInfoPanel", v => _settings.ShowInfoPanel = v);
+        Flag("infoPanelCenterZoomNets", v => _settings.ZoomOnNet = v);
+        Flag("infoPanelSelectPartsOnNet", v => _settings.PartsOnNet = v);
+        if (views > 0) taken.Add("view options");
 
         if (Value("pdfSoftwarePath") is { Length: > 0 } sumatra)
         {

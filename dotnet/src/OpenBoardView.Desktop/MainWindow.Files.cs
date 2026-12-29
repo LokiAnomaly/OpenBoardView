@@ -59,13 +59,6 @@ public partial class MainWindow
             : "Saved in a .conf file next to the board, as the original does.";
         if (_config is null) return;
 
-        var show = new CheckBox { Content = "Show background pictures", IsChecked = _settings.ShowImages };
-        show.IsCheckedChanged += (_, _) =>
-        {
-            _settings.ShowImages = View.ShowImages = show.IsChecked == true;
-            if (SaveSettings() is { } error) FilesNote.Text = error;
-        };
-        FilesPanel.Children.Add(Card("Pictures", show));
         FilesPanel.Children.Add(PictureCard("Top picture", _config.Top));
         FilesPanel.Children.Add(PictureCard("Bottom picture", _config.Bottom));
 

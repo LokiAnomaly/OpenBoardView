@@ -31,11 +31,16 @@ public partial class MainWindow : Window
         BuildKeyRows();
         ShowSettings();
         View.NoteRequested += EditNote;
+        View.SelectionChanged += ShowInfo;
         // Mica where Windows 11 offers it, otherwise the theme's normal background.
         TransparencyLevelHint = [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
-        View.Selected += text => Info.Text = text;
+        View.Status += text => Info.Text = text;
         Nav.SelectedIndex = 0;
         KeyDown += OnShortcut;
+        Activated += (_, _) => UpdateBackdrop(active: true);
+        Deactivated += (_, _) => UpdateBackdrop(active: false);
+        // The box handles Enter itself when its list is open, so ask for handled keys too.
+        Search.AddHandler(KeyDownEvent, OnSearch, RoutingStrategies.Bubble, handledEventsToo: true);
 
         PartsFilter.TextChanged += (_, _) => FillParts();
         NetsFilter.TextChanged += (_, _) => FillNets();
@@ -50,10 +55,18 @@ public partial class MainWindow : Window
         FillRecent();
     }
 
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_smokeTest) return;
+        if (InfoPanel.IsVisible) _settings.InfoPanelWidth = BoardArea.ColumnDefinitions[2].Width.Value;
+        SaveSettings();
+    }
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-        if (ActualTransparencyLevel == WindowTransparencyLevel.Mica) Background = Brushes.Transparent;
+        UpdateBackdrop(IsActive);
         var loaded = _startFile is not null && LoadBoard(_startFile);
         if (!_smokeTest) return;
         // Used by the build: check that the window opens and draws the board.
@@ -63,6 +76,13 @@ public partial class MainWindow : Window
             Console.WriteLine($"Smoke test: loaded={loaded} drawn={View.HasDrawn} backdrop={ActualTransparencyLevel}");
             Environment.Exit(Environment.ExitCode);
         }, TimeSpan.FromSeconds(3));
+    }
+
+    private void UpdateBackdrop(bool active)
+    {
+        var mica = ActualTransparencyLevel == WindowTransparencyLevel.Mica;
+        Classes.Set("mica", mica && active);
+        Classes.Set("solid", mica && !active);
     }
 
     private bool LoadBoard(string path)
@@ -77,6 +97,8 @@ public partial class MainWindow : Window
             Info.Text = string.Join(" ", file.Warnings);
             FillParts();
             FillNets();
+            Search.ItemsSource = View.Board.PartList().Select(p => p.Name)
+                .Concat(View.Board.NetList().Select(n => n.Key)).Distinct().ToList();
             OnCancelNote(this, new RoutedEventArgs());
             _notes = new AnnotationStore(Path.GetFullPath(path));
             ChangeNotes(_ => { });
@@ -134,7 +156,8 @@ public partial class MainWindow : Window
                 case "RotateCW": View.Rotate(); break;
                 case "RotateCCW": View.Rotate(-1); break;
                 case "Center": View.Fit(); break;
-                case "TogglePins": View.TogglePins(); break;
+                case "TogglePins": PinsBox.IsChecked = PinsBox.IsChecked != true; break;
+                case "InfoPanel": InfoBox.IsChecked = InfoBox.IsChecked != true; break;
                 case "PanUp": View.Pan(0, step); break;
                 case "PanDown": View.Pan(0, -step); break;
                 case "PanLeft": View.Pan(step, 0); break;
@@ -254,6 +277,10 @@ public partial class MainWindow : Window
     private void OnRotate(object? sender, RoutedEventArgs e) => View.Rotate();
     private void OnMirror(object? sender, RoutedEventArgs e) => View.Mirror();
     private void OnFit(object? sender, RoutedEventArgs e) => View.Fit();
+    private void OnRotateBack(object? sender, RoutedEventArgs e) => View.Rotate(-1);
+    private void OnZoomIn(object? sender, RoutedEventArgs e) => View.Zoom(1.2);
+    private void OnZoomOut(object? sender, RoutedEventArgs e) => View.Zoom(1 / 1.2);
+    private void OnClear(object? sender, RoutedEventArgs e) => View.ClearSelection();
 
     private void OnNavigate(object? sender, SelectionChangedEventArgs e)
     {

@@ -4,50 +4,55 @@
         x:Class="OpenBoardView.Desktop.MainWindow"
         Title="OpenBoardView" Width="1200" Height="820" MinWidth="720" MinHeight="500"
         WindowStartupLocation="CenterScreen" FontFamily="{StaticResource TextFont}" FontSize="14">
-  <Grid ColumnDefinitions="180,*">
+  <Grid Name="Root" ColumnDefinitions="180,*">
     <DockPanel Margin="4,8">
-      <TextBlock Name="Status" DockPanel.Dock="Bottom" Classes="note" Margin="12,8"/>
+      <Button Name="MenuButton" DockPanel.Dock="Top" Click="OnToggleSidebar" Background="Transparent" BorderThickness="0"
+              Width="40" Height="36" Padding="0" Margin="4,0,0,4" HorizontalAlignment="Left"
+              HorizontalContentAlignment="Center" ToolTip.Tip="Collapse or expand the menu">
+        <TextBlock Classes="glyph" Text="&#xE700;"/>
+      </Button>
+      <TextBlock Name="Status" DockPanel.Dock="Bottom" Classes="note label" Margin="12,8"/>
       <ListBox Name="Nav" Background="Transparent" SelectionChanged="OnNavigate">
-        <ListBoxItem Classes="page">
+        <ListBoxItem Classes="page" ToolTip.Tip="Board">
           <Grid ColumnDefinitions="3,9,Auto,12,*">
             <Border Classes="marker"/>
             <TextBlock Grid.Column="2" Classes="glyph" Text="&#xE707;"/>
-            <TextBlock Grid.Column="4" Text="Board" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="4" Classes="label" Text="Board" VerticalAlignment="Center"/>
           </Grid>
         </ListBoxItem>
-        <ListBoxItem Classes="page">
+        <ListBoxItem Classes="page" ToolTip.Tip="Parts">
           <Grid ColumnDefinitions="3,9,Auto,12,*">
             <Border Classes="marker"/>
             <TextBlock Grid.Column="2" Classes="glyph" Text="&#xE950;"/>
-            <TextBlock Grid.Column="4" Text="Parts" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="4" Classes="label" Text="Parts" VerticalAlignment="Center"/>
           </Grid>
         </ListBoxItem>
-        <ListBoxItem Classes="page">
+        <ListBoxItem Classes="page" ToolTip.Tip="Nets">
           <Grid ColumnDefinitions="3,9,Auto,12,*">
             <Border Classes="marker"/>
             <TextBlock Grid.Column="2" Classes="glyph" Text="&#xE968;"/>
-            <TextBlock Grid.Column="4" Text="Nets" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="4" Classes="label" Text="Nets" VerticalAlignment="Center"/>
           </Grid>
         </ListBoxItem>
-        <ListBoxItem Classes="page">
+        <ListBoxItem Classes="page" ToolTip.Tip="Images &amp; PDF">
           <Grid ColumnDefinitions="3,9,Auto,12,*">
             <Border Classes="marker"/>
             <TextBlock Grid.Column="2" Classes="glyph" Text="&#xEB9F;"/>
-            <TextBlock Grid.Column="4" Text="Images &amp; PDF" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="4" Classes="label" Text="Images &amp; PDF" VerticalAlignment="Center"/>
           </Grid>
         </ListBoxItem>
-        <ListBoxItem Classes="page">
+        <ListBoxItem Classes="page" ToolTip.Tip="Settings">
           <Grid ColumnDefinitions="3,9,Auto,12,*">
             <Border Classes="marker"/>
             <TextBlock Grid.Column="2" Classes="glyph" Text="&#xE713;"/>
-            <TextBlock Grid.Column="4" Text="Settings" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="4" Classes="label" Text="Settings" VerticalAlignment="Center"/>
           </Grid>
         </ListBoxItem>
-        <ListBoxItem Classes="page">
+        <ListBoxItem Classes="page" ToolTip.Tip="About">
           <Grid ColumnDefinitions="3,9,Auto,12,*">
             <Border Classes="marker"/>
             <TextBlock Grid.Column="2" Classes="glyph" Text="&#xE946;"/>
-            <TextBlock Grid.Column="4" Text="About" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="4" Classes="label" Text="About" VerticalAlignment="Center"/>
           </Grid>
         </ListBoxItem>
       </ListBox>
@@ -56,16 +61,45 @@
     <Grid Grid.Column="1" Margin="24,16">
       <DockPanel Name="BoardPage">
         <Border DockPanel.Dock="Top" Classes="card" Padding="12,8">
-          <DockPanel>
-            <Button Content="Open…" Click="OnOpen" Margin="0,0,8,0"/>
-            <Button Name="RecentButton" Content="Recent" Margin="0,0,8,0"/>
-            <Button DockPanel.Dock="Right" Content="Fit" Click="OnFit" Margin="8,0,0,0"/>
-            <Button DockPanel.Dock="Right" Content="Rotate" Click="OnRotate" Margin="8,0,0,0"/>
-            <Button DockPanel.Dock="Right" Content="Mirror" Click="OnMirror" Margin="8,0,0,0"/>
-            <Button DockPanel.Dock="Right" Content="Flip" Click="OnFlip" Margin="8,0,0,0"/>
-            <Button DockPanel.Dock="Right" Content="PDF" Click="OnPdfSearch" ToolTip.Tip="Find the selected part or net in the PDF" Margin="8,0,0,0"/>
-            <TextBox Name="Search" PlaceholderText="Part or net name, then Enter" KeyDown="OnSearch"/>
-          </DockPanel>
+          <StackPanel Spacing="8">
+            <DockPanel>
+              <Button Content="Open…" Click="OnOpen" Margin="0,0,8,0"/>
+              <Button Name="RecentButton" Content="Recent" Margin="0,0,8,0"/>
+              <Button DockPanel.Dock="Right" Content="Clear" Click="OnClear" Margin="8,0,0,0" ToolTip.Tip="Clear the selection"/>
+              <Button DockPanel.Dock="Right" Content="PDF" Click="OnPdfSearch" ToolTip.Tip="Find the selected part or net in the PDF" Margin="8,0,0,0"/>
+              <AutoCompleteBox Name="Search" PlaceholderText="Part or net name, then Enter" FilterMode="Contains"
+                               MinimumPrefixLength="1" MaxDropDownHeight="320"/>
+            </DockPanel>
+            <WrapPanel Name="ViewBar">
+              <WrapPanel.Styles>
+                <Style Selector="CheckBox">
+                  <Setter Property="Margin" Value="0,0,12,0"/>
+                  <Setter Property="MinWidth" Value="0"/>
+                </Style>
+                <Style Selector="Button">
+                  <Setter Property="Margin" Value="0,0,4,0"/>
+                  <Setter Property="MinWidth" Value="34"/>
+                  <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                </Style>
+              </WrapPanel.Styles>
+              <Button Content="−" Click="OnZoomOut" ToolTip.Tip="Zoom out"/>
+              <Button Content="+" Click="OnZoomIn" ToolTip.Tip="Zoom in"/>
+              <Button Content="⟲" Click="OnRotateBack" ToolTip.Tip="Rotate anticlockwise"/>
+              <Button Content="⟳" Click="OnRotate" ToolTip.Tip="Rotate clockwise"/>
+              <Button Content="Flip" Click="OnFlip"/>
+              <Button Content="Mirror" Click="OnMirror"/>
+              <Button Content="Fit" Click="OnFit" Margin="0,0,16,0"/>
+              <CheckBox Name="NotesBox" Content="Notes" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="NetWebBox" Content="Net web" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="PinsBox" Content="Pins" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="PinNamesBox" Content="Pin names" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="PartNamesBox" Content="Part names" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="ImageBox" Content="Image" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="FillBoardBox" Content="Fill board" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="FillPartsBox" Content="Fill parts" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="InfoBox" Content="Info panel" IsCheckedChanged="OnViewOption"/>
+            </WrapPanel>
+          </StackPanel>
         </Border>
         <TextBlock Name="Info" DockPanel.Dock="Bottom" Classes="note" Margin="0,8,0,0"/>
         <Border Name="NotePanel" DockPanel.Dock="Bottom" Classes="card" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
@@ -79,9 +113,24 @@
             </DockPanel>
           </StackPanel>
         </Border>
-        <Border Classes="card" Padding="0" Margin="0" ClipToBounds="True">
-          <local:BoardView x:Name="View"/>
-        </Border>
+        <Grid Name="BoardArea" ColumnDefinitions="*,8,300">
+          <Border Classes="card" Padding="0" Margin="0" ClipToBounds="True">
+            <local:BoardView x:Name="View"/>
+          </Border>
+          <GridSplitter Name="InfoSplitter" Grid.Column="1" Background="Transparent" ResizeDirection="Columns"/>
+          <Border Name="InfoPanel" Grid.Column="2" Classes="card" Padding="12,8" Margin="0">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,8">
+                <TextBlock Name="BoardSummary" Classes="note" Text="No board loaded."/>
+                <CheckBox Name="ZoomNetBox" Content="Zoom on selected net" IsCheckedChanged="OnViewOption"/>
+                <CheckBox Name="PartsNetBox" Content="Select all parts on net" IsCheckedChanged="OnViewOption"/>
+              </StackPanel>
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Name="InfoContent" Spacing="12"/>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </Grid>
       </DockPanel>
 
       <DockPanel Name="PartsPage" IsVisible="False">
@@ -186,9 +235,6 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <Border Classes="card">
-          <CheckBox Name="NetWebBox" Content="Draw lines from the selected pin to the rest of its net" IsCheckedChanged="OnNetWeb"/>
-        </Border>
       </StackPanel>
       </ScrollViewer>
 
@@ -198,7 +244,7 @@
           <StackPanel Spacing="4">
             <TextBlock Text="OpenBoardView, C# edition" FontWeight="SemiBold"/>
             <TextBlock TextWrapping="Wrap" Text="Based on OpenBoardView by Chloridite and contributors (MIT)."/>
-            <TextBlock Classes="note" Text="Drag to pan and use the wheel to zoom. Click a pin to see its net, or a part to select it. Right-click to add or edit a note. The keyboard shortcuts are listed under Settings. You can drop a board file on the window."/>
+            <TextBlock Classes="note" Text="Drag to pan and use the wheel to zoom. Click a pin to see its net, or a part to select it; hold Ctrl to select several. Middle-click flips. Right-click to add or edit a note. The keyboard shortcuts are listed under Settings. You can drop a board file on the window."/>
           </StackPanel>
         </Border>
       </StackPanel>

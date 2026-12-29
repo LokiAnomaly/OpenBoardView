@@ -25,6 +25,7 @@ public sealed class KeyMap
         ("PartList", "Part list", "K"),
         ("NetList", "Net list", "L"),
         ("TogglePins", "Show or hide pins", "P"),
+        ("InfoPanel", "Show or hide the info panel", "I"),
         ("PdfSearch", "Find the selection in the PDF", "Ctrl+P"),
     ];
 
