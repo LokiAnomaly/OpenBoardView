@@ -37,8 +37,6 @@ public sealed class BoardView : Control
     private (BackgroundImage Place, Bitmap? Picture) _top = (new(), null), _bottom = (new(), null);
     private bool _showImages = true;
 
-    public BoardView() => SetColors(BoardColors.For(light: false));
-
     public void SetColors(IReadOnlyDictionary<string, uint> colors)
     {
         Color Of(string name, double opacity = 1)
@@ -92,6 +90,7 @@ public sealed class BoardView : Control
     {
         ClipToBounds = true;
         Focusable = true;
+        SetColors(BoardColors.For(light: false));
     }
 
     public event Action<string>? Selected;
