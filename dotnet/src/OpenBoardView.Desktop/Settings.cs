@@ -7,7 +7,15 @@ public sealed class Settings
 {
     public string FzKey { get; set; } = "";
     public string CaeKey { get; set; } = "";
+    public string XzzKey { get; set; } = "";
     public bool ShowNetWeb { get; set; }
+    public bool LightBoard { get; set; }
+    public bool ShowImages { get; set; } = true;
+    /// <summary>Board colours that differ from the theme, as RRGGBBAA.</summary>
+    public Dictionary<string, string> Colors { get; set; } = [];
+    /// <summary>Shortcuts that differ from the defaults, by action.</summary>
+    public Dictionary<string, string> Keys { get; set; } = [];
+    public string SumatraPath { get; set; } = "";
     /// <summary>Newest first.</summary>
     public List<string> RecentFiles { get; set; } = [];
 

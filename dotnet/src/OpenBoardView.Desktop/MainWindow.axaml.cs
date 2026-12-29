@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using OpenBoardView.Core;
@@ -16,6 +17,10 @@ public partial class MainWindow : Window
     private readonly Settings _settings = Settings.Load();
     private AnnotationStore? _notes;
     private NoteTarget? _note;
+    private KeyMap _keys = new();
+    private BoardConfig? _config;
+    private Bitmap? _topPicture, _bottomPicture;
+    private readonly Dictionary<string, TextBox> _keyBoxes = [];
 
     public MainWindow() : this(null, false) { }
 
@@ -23,10 +28,8 @@ public partial class MainWindow : Window
     {
         (_startFile, _smokeTest) = (startFile, smokeTest);
         InitializeComponent();
-        FzKeyBox.Text = _settings.FzKey;
-        CaeKeyBox.Text = _settings.CaeKey;
-        NetWebBox.IsChecked = _settings.ShowNetWeb;
-        View.ShowNetWeb = _settings.ShowNetWeb;
+        BuildKeyRows();
+        ShowSettings();
         View.NoteRequested += EditNote;
         // Mica where Windows 11 offers it, otherwise the theme's normal background.
         TransparencyLevelHint = [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
@@ -66,7 +69,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            var file = BoardLoader.Load(path, FzReader.ParseKey(_settings.FzKey), FzReader.ParseKey(_settings.CaeKey));
+            var file = BoardLoader.Load(path, FzReader.ParseKey(_settings.FzKey), FzReader.ParseKey(_settings.CaeKey),
+                XzzReader.ParseKey(_settings.XzzKey));
             View.Board = new Board(file);
             Title = $"{Path.GetFileName(path)} - OpenBoardView";
             Status.Text = $"{View.Board.Components.Count(c => !c.IsTestPads)} parts\n{file.Pins.Count} pins";
@@ -76,6 +80,7 @@ public partial class MainWindow : Window
             OnCancelNote(this, new RoutedEventArgs());
             _notes = new AnnotationStore(Path.GetFullPath(path));
             ChangeNotes(_ => { });
+            LoadBoardFiles(path);
             if (!_smokeTest) Remember(path);
             return true;
         }
@@ -91,7 +96,7 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open a board file",
-            FileTypeFilter = [new FilePickerFileType("Board files") { Patterns = ["*.brd", "*.brd2", "*.cad", "*.fz", "*.cae", "*.bdv", "*.bvr", "*.bvr3", "*.cst", "*.asc", "*.bom"] }, FilePickerFileTypes.All],
+            FileTypeFilter = [new FilePickerFileType("Board files") { Patterns = ["*.brd", "*.brd2", "*.cad", "*.fz", "*.cae", "*.bdv", "*.bvr", "*.bvr3", "*.cst", "*.asc", "*.bom", "*.pcb", "*.pcbdoc"] }, FilePickerFileTypes.All],
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) LoadBoard(path);
     }
@@ -105,33 +110,41 @@ public partial class MainWindow : Window
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (control && e.Key == Key.O) OnOpen(this, new RoutedEventArgs());
-        else if (control && e.Key == Key.F)
+        var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        // Plain keys typed into a box are text.
+        if (e.Source is TextBox && !control && !alt) return;
+        var action = _keys.ActionFor(KeyName(e.Key), control, e.KeyModifiers.HasFlag(KeyModifiers.Shift), alt);
+        if (action is null) return;
+
+        const double step = 60; // pixels
+        if (action == "Open") OnOpen(this, new RoutedEventArgs());
+        else if (action == "Quit") Close();
+        else if (action == "Search")
         {
             Nav.SelectedIndex = 0;
             Search.Focus();
         }
-        else if (control || e.Source is TextBox || !BoardPage.IsVisible) return;
+        else if (!BoardPage.IsVisible) return;
         else
         {
-            const double step = 60; // pixels
-            switch (e.Key)
+            switch (action)
             {
-                case Key.Space: View.Flip(); break;
-                case Key.M: View.Mirror(); break;
-                case Key.R or Key.OemPeriod: View.Rotate(); break;
-                case Key.OemComma: View.Rotate(-1); break;
-                case Key.F or Key.X: View.Fit(); break;
-                case Key.P: View.TogglePins(); break;
-                case Key.W: View.Pan(0, step); break;
-                case Key.S: View.Pan(0, -step); break;
-                case Key.A: View.Pan(step, 0); break;
-                case Key.D: View.Pan(-step, 0); break;
-                case Key.OemPlus or Key.Add: View.Zoom(1.2); break;
-                case Key.OemMinus or Key.Subtract: View.Zoom(1 / 1.2); break;
-                case Key.K: Nav.SelectedIndex = 1; break;
-                case Key.L: Nav.SelectedIndex = 2; break;
-                case Key.Escape:
+                case "Flip": View.Flip(); break;
+                case "Mirror": View.Mirror(); break;
+                case "RotateCW": View.Rotate(); break;
+                case "RotateCCW": View.Rotate(-1); break;
+                case "Center": View.Fit(); break;
+                case "TogglePins": View.TogglePins(); break;
+                case "PanUp": View.Pan(0, step); break;
+                case "PanDown": View.Pan(0, -step); break;
+                case "PanLeft": View.Pan(step, 0); break;
+                case "PanRight": View.Pan(-step, 0); break;
+                case "ZoomIn": View.Zoom(1.2); break;
+                case "ZoomOut": View.Zoom(1 / 1.2); break;
+                case "PartList": Nav.SelectedIndex = 1; break;
+                case "NetList": Nav.SelectedIndex = 2; break;
+                case "PdfSearch": OnPdfSearch(this, new RoutedEventArgs()); break;
+                case "Clear":
                     View.ClearSelection();
                     OnCancelNote(this, new RoutedEventArgs());
                     break;
@@ -140,6 +153,29 @@ public partial class MainWindow : Window
         }
         e.Handled = true;
     }
+
+    /// <summary>The name the original gives a key.</summary>
+    private static string KeyName(Key key) => key switch
+    {
+        >= Key.D0 and <= Key.D9 => ((int)(key - Key.D0)).ToString(),
+        >= Key.NumPad0 and <= Key.NumPad9 => $"Keypad{(int)(key - Key.NumPad0)}",
+        Key.Add => "KeypadAdd",
+        Key.Subtract => "KeypadSubtract",
+        Key.Multiply => "KeypadMultiply",
+        Key.Divide => "KeypadDivide",
+        Key.Decimal => "KeypadDecimal",
+        Key.OemPeriod => "Period",
+        Key.OemComma => "Comma",
+        Key.OemMinus => "Minus",
+        Key.OemPlus => "Equal",
+        Key.OemQuestion => "Slash",
+        Key.Enter => "Enter",
+        Key.Left => "LeftArrow",
+        Key.Right => "RightArrow",
+        Key.Up => "UpArrow",
+        Key.Down => "DownArrow",
+        _ => key.ToString(),
+    };
 
     private sealed record Entry(string Name, string Text)
     {
@@ -222,56 +258,9 @@ public partial class MainWindow : Window
     private void OnNavigate(object? sender, SelectionChangedEventArgs e)
     {
         // Also raised while the window is still being built.
-        Control?[] pages = [BoardPage, PartsPage, NetsPage, SettingsPage, AboutPage];
+        Control?[] pages = [BoardPage, PartsPage, NetsPage, FilesPage, SettingsPage, AboutPage];
         for (var i = 0; i < pages.Length; i++)
             if (pages[i] is { } page) page.IsVisible = Nav.SelectedIndex == i;
-    }
-
-    private void OnSaveKey(object? sender, RoutedEventArgs e)
-    {
-        var text = FzKeyBox.Text?.Trim() ?? "";
-        if (text.Length > 0 && !FzReader.IsValidKey(FzReader.ParseKey(text)))
-        {
-            KeyStatus.Text = "That is not a valid FZ key. It was not saved.";
-            return;
-        }
-        _settings.FzKey = text;
-        KeyStatus.Text = SaveSettings() ?? "Saved.";
-    }
-
-    private void OnSaveCaeKey(object? sender, RoutedEventArgs e)
-    {
-        var text = CaeKeyBox.Text?.Trim() ?? "";
-        if (text.Length > 0 && !FzReader.IsValidKey(FzReader.ParseKey(text), cae: true))
-        {
-            CaeKeyStatus.Text = "That is not a valid CAE key. It was not saved.";
-            return;
-        }
-        _settings.CaeKey = text;
-        CaeKeyStatus.Text = SaveSettings() ?? "Saved.";
-    }
-
-    private void OnNetWeb(object? sender, RoutedEventArgs e)
-    {
-        var show = NetWebBox.IsChecked == true;
-        View.ShowNetWeb = show;
-        if (show == _settings.ShowNetWeb) return;
-        _settings.ShowNetWeb = show;
-        if (SaveSettings() is { } error) Info.Text = error;
-    }
-
-    /// <returns>Null, or why the settings could not be saved.</returns>
-    private string? SaveSettings()
-    {
-        try
-        {
-            _settings.Save();
-            return null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return $"Could not save: {ex.Message}";
-        }
     }
 
     private void EditNote(NoteTarget target)

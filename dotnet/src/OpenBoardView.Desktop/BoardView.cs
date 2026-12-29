@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using OpenBoardView.Core;
 
 namespace OpenBoardView.Desktop;
@@ -10,28 +11,72 @@ namespace OpenBoardView.Desktop;
 /// <summary>Draws a board and handles pan, zoom and selection. Colours follow the original's dark scheme.</summary>
 public sealed class BoardView : Control
 {
-    private static readonly IBrush Background = Brush("#000000");
-    private static readonly IBrush BoardFill = Brush("#2a2a2a");
-    private static readonly IBrush PartFill = Brush("#111111");
-    private static readonly IBrush FoundFill = Brush("#333333");
-    private static readonly IBrush FoundLabel = Brush("#cccc22");
-    private static readonly IPen HullPen = new Pen(Brush("#80808080"));
-    private static readonly IBrush PartText = Brush("#c0c0c0");
-    private static readonly IBrush TestPad = Brush("#6c5b1f");
-    private static readonly IBrush Ground = Brush("#0300c3");
-    private static readonly IBrush SameNet = Brush("#9999ff");
-    private static readonly IPen OutlinePen = new Pen(Brush("#cc2222"), 1.5);
-    private static readonly IPen PartPen = new Pen(Brush("#999999"));
-    private static readonly IPen FoundPen = new Pen(Brush("#ffffff"), 2);
-    private static readonly IPen PinPen = new Pen(Brush("#4040ff"));
-    private static readonly IPen UnconnectedPen = new Pen(Brush("#aaaaaa"));
-    private static readonly IPen SelectedPen = new Pen(Brush("#00ff00"), 2);
+    private IBrush Background = null!;
+    private IBrush BoardFill = null!;
+    private IBrush PartFill = null!;
+    private IBrush FoundFill = null!;
+    private IBrush FoundLabel = null!;
+    private IBrush FoundText = null!;
+    private IPen HullPen = null!;
+    private IBrush PartText = null!;
+    private IBrush TestPad = null!;
+    private IBrush Ground = null!;
+    private IBrush SameNet = null!;
+    private IPen OutlinePen = null!;
+    private IPen PartPen = null!;
+    private IPen FoundPen = null!;
+    private IPen PinPen = null!;
+    private IPen UnconnectedPen = null!;
+    private IPen SelectedPen = null!;
+    private IPen DimPinPen = null!;
+    private IPen DimUnconnectedPen = null!;
+    private IPen WebPen = null!;
+    private IBrush NoteBox = null!;
+    private IPen NotePen = null!;
 
-    private static readonly IPen DimPinPen = new Pen(Brush("#4d4040ff"));
-    private static readonly IPen DimUnconnectedPen = new Pen(Brush("#4daaaaaa"));
-    private static readonly IPen WebPen = new Pen(Brush("#8000ff00"));
-    private static readonly IBrush NoteBox = Brush("#cccc22");
-    private static readonly IPen NotePen = new Pen(Brush("#ffffff"));
+    private (BackgroundImage Place, Bitmap? Picture) _top = (new(), null), _bottom = (new(), null);
+    private bool _showImages = true;
+
+    public BoardView() => SetColors(BoardColors.For(light: false));
+
+    public void SetColors(IReadOnlyDictionary<string, uint> colors)
+    {
+        Color Of(string name, double opacity = 1)
+        {
+            var c = colors[name];
+            return Color.FromArgb((byte)((c & 0xff) * opacity), (byte)(c >> 24), (byte)(c >> 16), (byte)(c >> 8));
+        }
+        IBrush Fill(string name) => new SolidColorBrush(Of(name));
+        IPen Line(string name, double width = 1, double opacity = 1) =>
+            new Pen(new SolidColorBrush(Of(name, opacity)), width);
+
+        (Background, BoardFill, PartFill) = (Fill("backgroundColor"), Fill("boardFillColor"), Fill("partFillColor"));
+        (FoundFill, FoundLabel, FoundText) = (Fill("partHighlightedFillColor"),
+            Fill("partHighlightedTextBackgroundColor"), Fill("partHighlightedTextColor"));
+        (PartText, TestPad) = (Fill("partTextColor"), Fill("pinTestPadFillColor"));
+        (Ground, SameNet, NoteBox) = (Fill("pinGroundColor"), Fill("pinSameNetFillColor"), Fill("annotationBoxColor"));
+        (OutlinePen, HullPen, PartPen) = (Line("boardOutlineColor", 1.5), Line("partHullColor"), Line("partOutlineColor"));
+        (FoundPen, SelectedPen, WebPen) = (Line("partHighlightedColor", 2), Line("pinSelectedColor", 2), Line("pinNetWebColor"));
+        (PinPen, UnconnectedPen) = (Line("pinDefaultColor"), Line("pinNotConnectedColor"));
+        (DimPinPen, DimUnconnectedPen) = (Line("pinDefaultColor", 1, 0.3), Line("pinNotConnectedColor", 1, 0.3));
+        NotePen = Line("annotationStalkColor");
+        InvalidateVisual();
+    }
+
+    public void SetImages(BackgroundImage top, Bitmap? topPicture, BackgroundImage bottom, Bitmap? bottomPicture)
+    {
+        (_top, _bottom) = ((top, topPicture), (bottom, bottomPicture));
+        InvalidateVisual();
+    }
+
+    public bool ShowImages
+    {
+        get => _showImages;
+        set { _showImages = value; InvalidateVisual(); }
+    }
+
+    /// <summary>The selected part or net, if any.</summary>
+    public string? SelectedName => _part?.Name ?? _net;
 
     private readonly ViewTransform _view = new();
     private Pin? _pin;
@@ -141,13 +186,16 @@ public sealed class BoardView : Control
         _view.Resize(area.Width, area.Height);
         if (_needsFit) { _view.Fit(_board.Bounds); _needsFit = false; }
 
-        DrawOutline(context);
+        var (place, picture) = _view.BottomSide ? _bottom : _top;
+        if (!_showImages) picture = null;
+        if (picture is not null) DrawPicture(context, place, picture);
+        DrawOutline(context, picture is null);
         var visible = area.Inflate(20);
 
         foreach (var part in _board.Components)
         {
             if (part.IsTestPads || !(_view.Shows(part.Part.Side) || part == _part)) continue;
-            if (ScreenBox(part).Intersects(visible)) DrawPart(context, part);
+            if (ScreenBox(part).Intersects(visible)) DrawPart(context, part, picture is null);
         }
 
         if (_showNetWeb && _pin is not null && _net is not null)
@@ -191,11 +239,11 @@ public sealed class BoardView : Control
         HasDrawn = true;
     }
 
-    private void DrawPart(DrawingContext context, Component part)
+    private void DrawPart(DrawingContext context, Component part, bool filled)
     {
         var shape = part.Shape;
         var found = part == _part;
-        context.DrawGeometry(found ? FoundFill : PartFill, found ? FoundPen : PartPen, Polygon(shape.Outline));
+        context.DrawGeometry(found ? FoundFill : filled ? PartFill : null, found ? FoundPen : PartPen, Polygon(shape.Outline));
         if (shape.Hull.Count > 1) context.DrawGeometry(null, HullPen, Polygon(shape.Hull));
         if (shape.Circle is { } circle)
         {
@@ -218,7 +266,7 @@ public sealed class BoardView : Control
     private void DrawLabel(DrawingContext context, Component part)
     {
         var box = ScreenBox(part);
-        var text = Text(part.Name, 13, Brushes.Black);
+        var text = Text(part.Name, 13, FoundText);
         var at = new Point(box.Center.X - text.Width / 2, box.Top - text.Height - 6);
         context.FillRectangle(FoundLabel, new Rect(at.X - 3, at.Y - 1, text.Width + 6, text.Height + 2));
         context.DrawText(text, at);
@@ -283,7 +331,24 @@ public sealed class BoardView : Control
             pin?.Name ?? pin?.Number ?? ""));
     }
 
-    private void DrawOutline(DrawingContext context)
+    private void DrawPicture(DrawingContext context, BackgroundImage place, Bitmap picture)
+    {
+        double width = picture.PixelSize.Width, height = picture.PixelSize.Height;
+        Point At(double u, double v)
+        {
+            var (x, y) = place.ToBoard(u, v, width, height);
+            return Screen(x, y);
+        }
+        // Three corners fix how the picture lies on the screen, whatever the side and rotation.
+        Point origin = At(0, 0), right = At(width, 0), down = At(0, height);
+        var matrix = new Matrix((right.X - origin.X) / width, (right.Y - origin.Y) / width,
+            (down.X - origin.X) / height, (down.Y - origin.Y) / height, origin.X, origin.Y);
+        using (context.PushOpacity(1 - place.Transparency))
+        using (context.PushTransform(matrix))
+            context.DrawImage(picture, new Rect(picture.Size), new Rect(0, 0, width, height));
+    }
+
+    private void DrawOutline(DrawingContext context, bool filled)
     {
         // Separate lines have no order to fill by, so only draw them.
         if (_board!.Segments.Count >= 3)
@@ -300,7 +365,7 @@ public sealed class BoardView : Control
             foreach (var point in points.Skip(1)) path.LineTo(point);
             path.EndFigure(true);
         }
-        context.DrawGeometry(BoardFill, OutlinePen, shape);
+        context.DrawGeometry(filled ? BoardFill : null, OutlinePen, shape);
     }
 
     private Point Screen(double x, double y)
@@ -408,7 +473,6 @@ public sealed class BoardView : Control
     private static FormattedText Text(string value, double size, IBrush brush) =>
         new(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, brush);
 
-    private static SolidColorBrush Brush(string colour) => new(Color.Parse(colour));
 }
 
 /// <param name="Existing">The note that was clicked, or null for a new one.</param>

@@ -32,6 +32,13 @@
         <ListBoxItem Classes="page">
           <Grid ColumnDefinitions="3,9,Auto,12,*">
             <Border Classes="marker"/>
+            <TextBlock Grid.Column="2" Classes="glyph" Text="&#xEB9F;"/>
+            <TextBlock Grid.Column="4" Text="Images &amp; PDF" VerticalAlignment="Center"/>
+          </Grid>
+        </ListBoxItem>
+        <ListBoxItem Classes="page">
+          <Grid ColumnDefinitions="3,9,Auto,12,*">
+            <Border Classes="marker"/>
             <TextBlock Grid.Column="2" Classes="glyph" Text="&#xE713;"/>
             <TextBlock Grid.Column="4" Text="Settings" VerticalAlignment="Center"/>
           </Grid>
@@ -56,6 +63,7 @@
             <Button DockPanel.Dock="Right" Content="Rotate" Click="OnRotate" Margin="8,0,0,0"/>
             <Button DockPanel.Dock="Right" Content="Mirror" Click="OnMirror" Margin="8,0,0,0"/>
             <Button DockPanel.Dock="Right" Content="Flip" Click="OnFlip" Margin="8,0,0,0"/>
+            <Button DockPanel.Dock="Right" Content="PDF" Click="OnPdfSearch" ToolTip.Tip="Find the selected part or net in the PDF" Margin="8,0,0,0"/>
             <TextBox Name="Search" PlaceholderText="Part or net name, then Enter" KeyDown="OnSearch"/>
           </DockPanel>
         </Border>
@@ -94,6 +102,14 @@
         </Border>
       </DockPanel>
 
+      <ScrollViewer Name="FilesPage" IsVisible="False">
+        <StackPanel>
+          <TextBlock Classes="title" Text="Images &amp; PDF"/>
+          <TextBlock Name="FilesNote" Classes="note" Margin="0,0,0,8" Text="Open a board file first."/>
+          <StackPanel Name="FilesPanel"/>
+        </StackPanel>
+      </ScrollViewer>
+
       <ScrollViewer Name="SettingsPage" IsVisible="False">
       <StackPanel>
         <TextBlock Classes="title" Text="Settings"/>
@@ -120,6 +136,57 @@
           </StackPanel>
         </Border>
         <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="XZZPCB key" FontWeight="SemiBold"/>
+            <TextBlock Classes="note" Text="Needed for .pcb files from XZZ. A number starting with 0x."/>
+            <TextBox Name="XzzKeyBox"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Save" Click="OnSaveXzzKey"/>
+              <TextBlock Name="XzzKeyStatus" Classes="note" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Settings from the original" FontWeight="SemiBold"/>
+            <TextBlock Classes="note" Text="Takes the keys, colours, shortcuts and SumatraPDF path from an obv.conf."/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Import obv.conf…" Click="OnImport"/>
+              <TextBlock Name="ImportStatus" Classes="note" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Board colours" FontWeight="SemiBold"/>
+            <CheckBox Name="LightBox" Content="Light theme" IsCheckedChanged="OnTheme"/>
+            <Button Content="Drop imported colours" Click="OnResetColors"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Shortcuts" FontWeight="SemiBold"/>
+            <TextBlock Classes="note" Text="Separate several keys with commas, for example: R, Period. Add Ctrl+, Alt+ or Shift+ in front where wanted."/>
+            <StackPanel Name="KeysPanel" Spacing="4"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Save" Click="OnSaveKeys"/>
+              <Button Content="Restore defaults" Click="OnResetKeys"/>
+              <TextBlock Name="KeysStatus" Classes="note" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="SumatraPDF" FontWeight="SemiBold"/>
+            <TextBlock Classes="note" Text="Path to SumatraPDF.exe. Leave empty to look in the usual places."/>
+            <TextBox Name="SumatraBox"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Save" Click="OnSaveSumatra"/>
+              <TextBlock Name="SumatraStatus" Classes="note" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
           <CheckBox Name="NetWebBox" Content="Draw lines from the selected pin to the rest of its net" IsCheckedChanged="OnNetWeb"/>
         </Border>
       </StackPanel>
@@ -131,7 +198,7 @@
           <StackPanel Spacing="4">
             <TextBlock Text="OpenBoardView, C# edition" FontWeight="SemiBold"/>
             <TextBlock TextWrapping="Wrap" Text="Based on OpenBoardView by Chloridite and contributors (MIT)."/>
-            <TextBlock Classes="note" Text="Left drag or WASD: pan. Wheel or + and -: zoom. Click a pin: show its net. Click a part: select it. Right-click: add or edit a note. Space: flip. M: mirror. R or . : turn right. , : turn left. P: show or hide pins. F or X: fit. L: nets. K: parts. Ctrl+O: open. Ctrl+F: search. Esc: clear the selection. You can drop a board file on the window."/>
+            <TextBlock Classes="note" Text="Drag to pan and use the wheel to zoom. Click a pin to see its net, or a part to select it. Right-click to add or edit a note. The keyboard shortcuts are listed under Settings. You can drop a board file on the window."/>
           </StackPanel>
         </Border>
       </StackPanel>

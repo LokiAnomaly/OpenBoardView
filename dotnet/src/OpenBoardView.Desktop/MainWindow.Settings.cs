@@ -1,0 +1,221 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using OpenBoardView.Core;
+using OpenBoardView.Core.Formats;
+
+namespace OpenBoardView.Desktop;
+
+/// <summary>The settings page.</summary>
+public partial class MainWindow
+{
+    /// <summary>Puts the saved settings into the controls and the view.</summary>
+    private void ShowSettings()
+    {
+        FzKeyBox.Text = _settings.FzKey;
+        CaeKeyBox.Text = _settings.CaeKey;
+        XzzKeyBox.Text = _settings.XzzKey;
+        SumatraBox.Text = _settings.SumatraPath;
+        NetWebBox.IsChecked = _settings.ShowNetWeb;
+        LightBox.IsChecked = _settings.LightBoard;
+        View.ShowNetWeb = _settings.ShowNetWeb;
+        View.ShowImages = _settings.ShowImages;
+        ApplyColors();
+        ApplyKeys();
+    }
+
+    private void ApplyColors() => View.SetColors(BoardColors.For(_settings.LightBoard, _settings.Colors));
+
+    private void ApplyKeys()
+    {
+        _keys = new KeyMap(_settings.Keys);
+        foreach (var (action, _, keys) in KeyMap.Defaults)
+            _keyBoxes[action].Text = _settings.Keys.GetValueOrDefault(action, keys);
+    }
+
+    private void BuildKeyRows()
+    {
+        foreach (var (action, label, _) in KeyMap.Defaults)
+        {
+            var box = new TextBox();
+            var name = new TextBlock { Text = label, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("220,*") };
+            Grid.SetColumn(box, 1);
+            row.Children.Add(name);
+            row.Children.Add(box);
+            KeysPanel.Children.Add(row);
+            _keyBoxes[action] = box;
+        }
+    }
+
+    private void OnSaveKeys(object? sender, RoutedEventArgs e)
+    {
+        _settings.Keys = KeyMap.Defaults
+            .Select(d => (d.Action, Default: d.Keys, Text: _keyBoxes[d.Action].Text?.Trim() ?? ""))
+            .Where(k => k.Text != k.Default)
+            .ToDictionary(k => k.Action, k => k.Text);
+        ApplyKeys();
+        KeysStatus.Text = SaveSettings() ?? "Saved.";
+    }
+
+    private void OnResetKeys(object? sender, RoutedEventArgs e)
+    {
+        _settings.Keys = [];
+        ApplyKeys();
+        KeysStatus.Text = SaveSettings() ?? "Restored.";
+    }
+
+    private void OnTheme(object? sender, RoutedEventArgs e)
+    {
+        var light = LightBox.IsChecked == true;
+        if (light == _settings.LightBoard) return;
+        _settings.LightBoard = light;
+        // Imported colours belong to the old theme and would hide the new one.
+        _settings.Colors = [];
+        ApplyColors();
+        if (SaveSettings() is { } error) Info.Text = error;
+    }
+
+    private void OnResetColors(object? sender, RoutedEventArgs e)
+    {
+        _settings.Colors = [];
+        ApplyColors();
+        if (SaveSettings() is { } error) Info.Text = error;
+    }
+
+    private void OnSaveKey(object? sender, RoutedEventArgs e)
+    {
+        var text = FzKeyBox.Text?.Trim() ?? "";
+        if (text.Length > 0 && !FzReader.IsValidKey(FzReader.ParseKey(text)))
+        {
+            KeyStatus.Text = "That is not a valid FZ key. It was not saved.";
+            return;
+        }
+        _settings.FzKey = text;
+        KeyStatus.Text = SaveSettings() ?? "Saved.";
+    }
+
+    private void OnSaveCaeKey(object? sender, RoutedEventArgs e)
+    {
+        var text = CaeKeyBox.Text?.Trim() ?? "";
+        if (text.Length > 0 && !FzReader.IsValidKey(FzReader.ParseKey(text), cae: true))
+        {
+            CaeKeyStatus.Text = "That is not a valid CAE key. It was not saved.";
+            return;
+        }
+        _settings.CaeKey = text;
+        CaeKeyStatus.Text = SaveSettings() ?? "Saved.";
+    }
+
+    private void OnSaveXzzKey(object? sender, RoutedEventArgs e)
+    {
+        var text = XzzKeyBox.Text?.Trim() ?? "";
+        if (text.Length > 0 && !XzzReader.IsValidKey(XzzReader.ParseKey(text)))
+        {
+            XzzKeyStatus.Text = "That is not a valid XZZPCB key. It was not saved.";
+            return;
+        }
+        _settings.XzzKey = text;
+        XzzKeyStatus.Text = SaveSettings() ?? "Saved.";
+    }
+
+    private void OnSaveSumatra(object? sender, RoutedEventArgs e)
+    {
+        _settings.SumatraPath = SumatraBox.Text?.Trim() ?? "";
+        SumatraStatus.Text = SaveSettings() ?? "Saved.";
+    }
+
+    private void OnNetWeb(object? sender, RoutedEventArgs e)
+    {
+        var show = NetWebBox.IsChecked == true;
+        View.ShowNetWeb = show;
+        if (show == _settings.ShowNetWeb) return;
+        _settings.ShowNetWeb = show;
+        if (SaveSettings() is { } error) Info.Text = error;
+    }
+
+    /// <returns>Null, or why the settings could not be saved.</returns>
+    private string? SaveSettings()
+    {
+        try
+        {
+            _settings.Save();
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"Could not save: {ex.Message}";
+        }
+    }
+
+    private async void OnImport(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose the original's obv.conf",
+            FileTypeFilter = [new FilePickerFileType("Configuration") { Patterns = ["*.conf"] }, FilePickerFileTypes.All],
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+        try
+        {
+            var taken = Import(ObvConfig.Read(path));
+            ShowSettings();
+            ImportStatus.Text = SaveSettings() ?? (taken.Count == 0
+                ? "Nothing to import was found."
+                : "Imported: " + string.Join(", ", taken) + ".");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ImportStatus.Text = $"Could not read it: {ex.Message}";
+        }
+    }
+
+    /// <returns>What was taken over.</returns>
+    private List<string> Import(Dictionary<string, string> values)
+    {
+        var taken = new List<string>();
+        string Value(string name) => values.GetValueOrDefault(name, "");
+
+        if (FzReader.IsValidKey(FzReader.ParseKey(Value("FZKey"))))
+        {
+            _settings.FzKey = Value("FZKey");
+            taken.Add("FZ key");
+        }
+        if (FzReader.IsValidKey(FzReader.ParseKey(Value("CAEKey")), cae: true))
+        {
+            _settings.CaeKey = Value("CAEKey");
+            taken.Add("CAE key");
+        }
+        if (XzzReader.IsValidKey(XzzReader.ParseKey(Value("XZZPCBKey"))))
+        {
+            _settings.XzzKey = Value("XZZPCBKey");
+            taken.Add("XZZPCB key");
+        }
+
+        if (Value("colorTheme") is { Length: > 0 } theme) _settings.LightBoard = theme != "dark";
+        var colors = BoardColors.Names
+            .Where(name => BoardColors.TryParse(Value(name), out _))
+            .ToDictionary(name => name, Value);
+        if (colors.Count > 0)
+        {
+            _settings.Colors = colors;
+            taken.Add("colours");
+        }
+
+        var shortcuts = 0;
+        foreach (var (action, _, _) in KeyMap.Defaults)
+        {
+            if (Value("KeyBinding" + action) is not { Length: > 0 } binding) continue;
+            _settings.Keys[action] = KeyMap.FromObv(binding);
+            shortcuts++;
+        }
+        if (shortcuts > 0) taken.Add("shortcuts");
+
+        if (Value("pdfSoftwarePath") is { Length: > 0 } sumatra)
+        {
+            _settings.SumatraPath = sumatra;
+            taken.Add("SumatraPDF path");
+        }
+        return taken;
+    }
+}

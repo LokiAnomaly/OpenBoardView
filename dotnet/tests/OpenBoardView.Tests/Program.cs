@@ -5,7 +5,8 @@ using OpenBoardView.Core.Formats;
 // "--dump <file> [fz key]" prints what was read, for comparison with the C++ readers.
 if (args is ["--dump", var dumpPath, ..])
 {
-    var f = BoardLoader.Load(dumpPath, FzReader.ParseKey(args.ElementAtOrDefault(2)));
+    var f = BoardLoader.Load(dumpPath, FzReader.ParseKey(args.ElementAtOrDefault(2)),
+        xzzKey: XzzReader.ParseKey(args.ElementAtOrDefault(2)));
     var o = new StringBuilder();
     var full = !dumpPath.EndsWith(".brd") && !dumpPath.EndsWith(".brd2");
     foreach (var p in f.Outline) o.Append($"O {p.X} {p.Y}\n");
@@ -135,6 +136,62 @@ Check("mirrored and turned view maps back", mirrored.Rotation == 3 && Math.Abs(b
 
 var rejected = false;
 try { BoardLoader.Read("hello"u8.ToArray()); } catch (InvalidDataException) { rejected = true; }
+var altium = BoardLoader.Load(Path.Combine(samples, "demo-altium.pcbdoc"));
+Check("Altium text loads", altium.Parts.Count == 2 && altium.Pins.Count == 4 && altium.Segments.Count > 3);
+Check("Altium pad without a net is NC", altium.Pins.Any(p => p.Net == "NC"));
+var xzzKey = XzzReader.ParseKey(File.ReadAllText(Path.Combine(samples, "demo.pcb.key")));
+foreach (var name in new[] { "demo.pcb", "demo-masked.pcb" })
+{
+    var xzz = BoardLoader.Load(Path.Combine(samples, name), xzzKey: xzzKey);
+    Check($"{name} loads", xzz.Parts.Count == 3 && xzz.Pins.Count == 6 && xzz.Pins[0].Net == "GND");
+}
+Check("XZZPCB without a key says so", Rejects(() => BoardLoader.Load(Path.Combine(samples, "demo.pcb")), "XZZPCB key"));
+Check("XZZPCB with another key is rejected",
+    Rejects(() => BoardLoader.Load(Path.Combine(samples, "demo.pcb"), xzzKey: xzzKey ^ 0x0600000000000000), "wrong"));
+var allegro = new byte[0x100];
+"all"u8.CopyTo(allegro.AsSpan(0xf8));
+Check("Allegro is named", Rejects(() => BoardLoader.Read(allegro), "Allegro"));
+
+var darkColours = BoardColors.For(false);
+var changedColours = BoardColors.For(true, new Dictionary<string, string> { ["pinDefaultColor"] = "0x11223344", ["boardFillColor"] = "oops" });
+Check("theme colours", darkColours["backgroundColor"] == 0x000000ff && changedColours["pinDefaultColor"] == 0x11223344 &&
+                       changedColours["boardFillColor"] == 0xddddddff);
+
+var keys = new KeyMap();
+Check("default keys", keys.ActionFor("O", true) == "Open" && keys.ActionFor("Space", false) == "Flip" && keys.ActionFor("O", false) is null);
+var ownKeys = new KeyMap(new Dictionary<string, string> { ["Mirror"] = KeyMap.FromObv("R|ModCtrl~M") });
+Check("changed keys win", ownKeys.ActionFor("R", false) == "Mirror" && ownKeys.ActionFor("M", true) == "Mirror" &&
+                          ownKeys.ActionFor("M", false) is null && ownKeys.ActionFor("Period", false) == "RotateCW");
+
+var boardFolder = Directory.CreateTempSubdirectory().FullName;
+try
+{
+    var boardPath = Path.Combine(boardFolder, "board.brd");
+    var conf = Path.Combine(boardFolder, "board.conf");
+    File.WriteAllLines(conf, ["# kept", "Other = 1", "TopImageFile = top.png", "TopImageScalingX = 2.5", "PDFFilePath = docs/a.pdf"]);
+    var config = BoardConfig.Load(boardPath);
+    Check("board .conf is read", config.Top.File == Path.Combine(boardFolder, "top.png") && config.Top.ScalingX == 2.5 &&
+                                 config.PdfPath == Path.Combine(boardFolder, "docs", "a.pdf") && config.Bottom.File == "");
+    config.Top.OffsetX = -40;
+    config.Save();
+    var again = BoardConfig.Load(boardPath);
+    Check("board .conf is saved and other lines kept", again.Top.OffsetX == -40 && again.Top.ScalingX == 2.5 &&
+        File.ReadAllLines(conf).Take(2).SequenceEqual(["# kept", "Other = 1"]));
+    Check("PDF defaults to the board's name", BoardConfig.Load(Path.Combine(boardFolder, "x.cad")).PdfPath == Path.Combine(boardFolder, "x.pdf"));
+}
+finally
+{
+    Directory.Delete(boardFolder, true);
+}
+var picture = new BackgroundImage { OffsetX = 10, OffsetY = 20, ScalingX = 2 };
+Check("picture is placed upright", picture.ToBoard(0, 0, 100, 50) == (10, 70) && picture.ToBoard(100, 50, 100, 50) == (210, 20));
+
+static bool Rejects(Action load, string message)
+{
+    try { load(); return false; }
+    catch (InvalidDataException e) { return e.Message.Contains(message); }
+}
+
 Check("unknown file is rejected", rejected);
 
 return failed == 0 ? 0 : 1;

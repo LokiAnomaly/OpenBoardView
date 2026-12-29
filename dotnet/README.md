@@ -4,6 +4,9 @@ A rewrite of OpenBoardView in C# with Avalonia. The C++ program in `../src` is u
 
 Works so far:
 
+- Altium text PCB and XZZPCB files (XZZPCB needs your key).
+- Light or dark board colours, your own shortcuts, and import of the original's obv.conf.
+- Background pictures per board side, and "find in PDF" with SumatraPDF.
 - BRD, BRD2, BDV, BVR, BVR3, GenCAD and panel .cad, CST, ASC, FZ and CAE files. Encrypted FZ and CAE files need
   your key, entered under Settings.
 - Notes on a board (right-click), stored like the original's, so existing ones show up.
@@ -12,8 +15,7 @@ Works so far:
 - Pan, zoom, rotate and flip, recent files, drag and drop.
 - The Mica backdrop on Windows 11.
 
-Not ported yet: Altium (AD) and XZZPCB files, colour themes, custom key bindings, background images and the PDF
-link.
+Not ported: searching from the PDF back to the board (the original's DDE link), and Linux's Evince link.
 
 ```
 dotnet run --project tests/OpenBoardView.Tests
