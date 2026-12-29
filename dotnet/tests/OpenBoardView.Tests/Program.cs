@@ -194,4 +194,10 @@ static bool Rejects(Action load, string message)
 
 Check("unknown file is rejected", rejected);
 
+Check("colour names read as words", BoardColors.Label("pinSameNetFillColor") == "Pin same net fill" &&
+                                   BoardColors.Label("pinA1PadColor") == "Pin a1 pad");
+Check("colours are written as in obv.conf", BoardColors.TryParse(BoardColors.Format(0x0300c3ff), out var rgba) && rgba == 0x0300c3ff);
+Check("position is shown in inches and millimetres",
+    Readout.Position(1000, -500) == "Position: 1.000\", -0.500\" (25.40, -12.70 mm)");
+
 return failed == 0 ? 0 : 1;

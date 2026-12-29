@@ -29,9 +29,12 @@ public partial class MainWindow : Window
         (_startFile, _smokeTest) = (startFile, smokeTest);
         InitializeComponent();
         BuildKeyRows();
+        BuildColorRows();
+        ShowVersion();
         ShowSettings();
         View.NoteRequested += EditNote;
         View.SelectionChanged += ShowInfo;
+        View.CursorMoved += OnCursorMoved;
         // Mica where Windows 11 offers it, otherwise the theme's normal background.
         TransparencyLevelHint = [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
         View.Status += text => Info.Text = text;
@@ -77,6 +80,9 @@ public partial class MainWindow : Window
             Environment.Exit(Environment.ExitCode);
         }, TimeSpan.FromSeconds(3));
     }
+
+    private void ShowVersion() =>
+        VersionText.Text = $"Version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
 
     private void UpdateBackdrop(bool active)
     {

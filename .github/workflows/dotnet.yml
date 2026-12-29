@@ -50,9 +50,10 @@ jobs:
           sudo apt-get install -y xvfb libice6 libsm6 libfontconfig1
           timeout 90 xvfb-run -a out/OpenBoardView --smoke-test dotnet/samples/demo.brd2
 
-      - name: Include the licence
+      - name: Include the licences
         shell: bash
-        run: cp LICENSE out/
+        run: |
+          cp dotnet/LICENSE dotnet/NOTICE.md out/
 
       # A tar.gz keeps the executable bit on Linux.
       - name: Pack (Linux)

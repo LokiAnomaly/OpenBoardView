@@ -141,6 +141,14 @@ public sealed class BoardView : Control
 
     public bool HasDrawn { get; private set; }
 
+    /// <summary>The board position under the pointer, or null when it is not over a board.</summary>
+    public event Action<(double X, double Y)?>? CursorMoved;
+
+    private double _textSize = 14;
+
+    /// <summary>The size of the hover details and the selected part's name. Pin and part names fit their shapes.</summary>
+    public double TextSize { get => _textSize; set { _textSize = value; InvalidateVisual(); } }
+
     public IReadOnlyList<Component> SelectedParts => _parts;
     public Pin? SelectedPin => _pin;
     public string? SelectedName => _parts.Count > 0 ? _parts[^1].Name : _net;
@@ -278,7 +286,7 @@ public sealed class BoardView : Control
         context.FillRectangle(Background, area); // also makes the whole control receive the pointer
         if (_board is null)
         {
-            var hint = Text("Open a board file to begin", 14, PartText);
+            var hint = Text("Open a board file to begin", _textSize, PartText);
             context.DrawText(hint, new Point((area.Width - hint.Width) / 2, (area.Height - hint.Height) / 2));
             return;
         }
@@ -433,7 +441,7 @@ public sealed class BoardView : Control
         }
         else return;
 
-        var text = Text(tip, 12, TipText);
+        var text = Text(tip, _textSize - 2, TipText);
         var x = Math.Clamp(at.X + 14, 0, Math.Max(0, area.Width - text.Width - 10));
         var y = Math.Clamp(at.Y + 14, 0, Math.Max(0, area.Height - text.Height - 8));
         context.FillRectangle(TipBack, new Rect(x, y, text.Width + 10, text.Height + 8));
@@ -466,7 +474,7 @@ public sealed class BoardView : Control
     private void DrawLabel(DrawingContext context, Component part)
     {
         var box = ScreenBox(part);
-        var text = Text(part.Name, 13, FoundText);
+        var text = Text(part.Name, _textSize - 1, FoundText);
         var at = new Point(box.Center.X - text.Width / 2, box.Top - text.Height - 6);
         context.FillRectangle(FoundLabel, new Rect(at.X - 3, at.Y - 1, text.Width + 6, text.Height + 2));
         context.DrawText(text, at);
@@ -603,6 +611,7 @@ public sealed class BoardView : Control
     {
         base.OnPointerMoved(e);
         var at = e.GetPosition(this);
+        CursorMoved?.Invoke(_board is null ? null : _view.ToBoard(at.X, at.Y));
         if (e.Pointer.Captured != this)
         {
             Hover(at);
@@ -619,6 +628,7 @@ public sealed class BoardView : Control
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+        CursorMoved?.Invoke(null);
         ForgetHover();
     }
 

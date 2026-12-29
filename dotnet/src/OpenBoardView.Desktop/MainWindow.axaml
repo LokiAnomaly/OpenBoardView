@@ -2,8 +2,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:OpenBoardView.Desktop"
         x:Class="OpenBoardView.Desktop.MainWindow"
-        Title="OpenBoardView" Width="1200" Height="820" MinWidth="720" MinHeight="500"
+        Title="OpenBoardView" Icon="/Assets/icon.ico" Width="1200" Height="820" MinWidth="720" MinHeight="500"
         WindowStartupLocation="CenterScreen" FontFamily="{StaticResource TextFont}" FontSize="14">
+  <LayoutTransformControl Name="Scaler">
   <Grid Name="Root" ColumnDefinitions="180,*">
     <DockPanel Margin="4,8">
       <Button Name="MenuButton" DockPanel.Dock="Top" Click="OnToggleSidebar" Background="Transparent" BorderThickness="0"
@@ -98,10 +99,15 @@
               <CheckBox Name="FillBoardBox" Content="Fill board" IsCheckedChanged="OnViewOption"/>
               <CheckBox Name="FillPartsBox" Content="Fill parts" IsCheckedChanged="OnViewOption"/>
               <CheckBox Name="InfoBox" Content="Info panel" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="PositionBox" Content="Position" IsCheckedChanged="OnViewOption"/>
+              <CheckBox Name="FpsBox" Content="FPS" IsCheckedChanged="OnViewOption"/>
             </WrapPanel>
           </StackPanel>
         </Border>
-        <TextBlock Name="Info" DockPanel.Dock="Bottom" Classes="note" Margin="0,8,0,0"/>
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+          <TextBlock Name="Info" Classes="note"/>
+          <TextBlock Name="ReadoutText" Grid.Column="1" Classes="note" Margin="16,0,0,0"/>
+        </Grid>
         <Border Name="NotePanel" DockPanel.Dock="Bottom" Classes="card" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
           <StackPanel Spacing="8">
             <TextBlock Name="NoteTitle" Classes="note"/>
@@ -207,9 +213,27 @@
         </Border>
         <Border Classes="card">
           <StackPanel Spacing="8">
+            <TextBlock Text="Size" FontWeight="SemiBold"/>
+            <TextBlock Classes="note" Text="Interface scale comes on top of the system's display scaling."/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Scale %" VerticalAlignment="Center"/>
+              <ComboBox Name="ScaleBox" MinWidth="90" Margin="0,0,16,0" SelectionChanged="OnSizes"/>
+              <TextBlock Text="Font size" VerticalAlignment="Center"/>
+              <ComboBox Name="FontSizeBox" MinWidth="90" SelectionChanged="OnSizes"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
             <TextBlock Text="Board colours" FontWeight="SemiBold"/>
             <CheckBox Name="LightBox" Content="Light theme" IsCheckedChanged="OnTheme"/>
-            <Button Content="Drop imported colours" Click="OnResetColors"/>
+            <Expander Header="Edit colours" HorizontalAlignment="Stretch">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="note" Text="Changes show on the board straight away and are kept separately for the light and the dark theme. Values are 0xRRGGBBAA, as in obv.conf."/>
+                <StackPanel Name="ColorsPanel" Spacing="4"/>
+              </StackPanel>
+            </Expander>
+            <Button Content="Restore this theme's colours" Click="OnResetColors"/>
           </StackPanel>
         </Border>
         <Border Classes="card">
@@ -238,16 +262,36 @@
       </StackPanel>
       </ScrollViewer>
 
-      <StackPanel Name="AboutPage" IsVisible="False">
-        <TextBlock Classes="title" Text="About"/>
-        <Border Classes="card">
-          <StackPanel Spacing="4">
-            <TextBlock Text="OpenBoardView, C# edition" FontWeight="SemiBold"/>
-            <TextBlock TextWrapping="Wrap" Text="Based on OpenBoardView by Chloridite and contributors (MIT)."/>
+      <ScrollViewer Name="AboutPage" IsVisible="False">
+        <StackPanel>
+          <TextBlock Classes="title" Text="About"/>
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <Image Source="/Assets/icon.png" Width="64" Height="64"/>
+                <StackPanel VerticalAlignment="Center" Spacing="4">
+                  <TextBlock Text="OpenBoardView, C# edition" FontWeight="SemiBold"/>
+                  <TextBlock Name="VersionText" Classes="note"/>
+                </StackPanel>
+              </StackPanel>
+              <HyperlinkButton Content="Loki Δ∇∆ (LokiAnomaly)" Padding="0"
+                               NavigateUri="https://github.com/LokiAnomaly/OpenBoardView"/>
+              <TextBlock Classes="note" Text="https://github.com/LokiAnomaly/OpenBoardView"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Licence" FontWeight="SemiBold"/>
+              <TextBlock TextWrapping="Wrap" Text="Copyright © 2026 Loki Δ∇∆ (LokiAnomaly). The C# edition is free software under the GNU General Public License, version 3. It comes with no warranty."/>
+              <TextBlock TextWrapping="Wrap" Text="It is based on OpenBoardView, copyright © 2016 Chloridite and OpenBoardView contributors, used under the MIT License. Both licence texts come with the program."/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card">
             <TextBlock Classes="note" Text="Drag to pan and use the wheel to zoom. Click a pin to see its net, or a part to select it; hold Ctrl to select several. Middle-click flips. Right-click to add or edit a note. The keyboard shortcuts are listed under Settings. You can drop a board file on the window."/>
-          </StackPanel>
-        </Border>
-      </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
     </Grid>
   </Grid>
+  </LayoutTransformControl>
 </Window>

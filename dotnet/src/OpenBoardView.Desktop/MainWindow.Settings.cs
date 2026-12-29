@@ -1,5 +1,8 @@
+using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using OpenBoardView.Core;
 using OpenBoardView.Core.Formats;
@@ -17,9 +20,11 @@ public partial class MainWindow
         XzzKeyBox.Text = _settings.XzzKey;
         SumatraBox.Text = _settings.SumatraPath;
         LightBox.IsChecked = _settings.LightBoard;
+        ShowSizes();
         ShowViewOptions();
         SetSidebar(_settings.SidebarCollapsed);
         ApplyColors();
+        ShowColors();
         ApplyKeys();
     }
 
@@ -68,17 +73,25 @@ public partial class MainWindow
     {
         var light = LightBox.IsChecked == true;
         if (light == _settings.LightBoard) return;
-        _settings.LightBoard = light;
-        // Imported colours belong to the old theme and would hide the new one.
-        _settings.Colors = [];
+        SetTheme(light);
         ApplyColors();
+        ShowColors();
         if (SaveSettings() is { } error) Info.Text = error;
+    }
+
+    /// <summary>Changed colours belong to the theme they were made in, so they swap with it.</summary>
+    private void SetTheme(bool light)
+    {
+        if (light == _settings.LightBoard) return;
+        _settings.LightBoard = light;
+        (_settings.Colors, _settings.OtherColors) = (_settings.OtherColors, _settings.Colors);
     }
 
     private void OnResetColors(object? sender, RoutedEventArgs e)
     {
         _settings.Colors = [];
         ApplyColors();
+        ShowColors();
         if (SaveSettings() is { } error) Info.Text = error;
     }
 
@@ -138,6 +151,8 @@ public partial class MainWindow
         FillBoardBox.IsChecked = _settings.FillBoard;
         FillPartsBox.IsChecked = _settings.FillParts;
         InfoBox.IsChecked = _settings.ShowInfoPanel;
+        PositionBox.IsChecked = _settings.ShowPosition;
+        FpsBox.IsChecked = _settings.ShowFps;
         ZoomNetBox.IsChecked = _settings.ZoomOnNet;
         PartsNetBox.IsChecked = _settings.PartsOnNet;
         _showingOptions = false;
@@ -156,6 +171,8 @@ public partial class MainWindow
         _settings.FillBoard = FillBoardBox.IsChecked == true;
         _settings.FillParts = FillPartsBox.IsChecked == true;
         _settings.ShowInfoPanel = InfoBox.IsChecked == true;
+        _settings.ShowPosition = PositionBox.IsChecked == true;
+        _settings.ShowFps = FpsBox.IsChecked == true;
         _settings.ZoomOnNet = ZoomNetBox.IsChecked == true;
         _settings.PartsOnNet = PartsNetBox.IsChecked == true;
         ApplyViewOptions();
@@ -175,6 +192,8 @@ public partial class MainWindow
         View.ZoomOnNet = _settings.ZoomOnNet;
         View.PartsOnNet = _settings.PartsOnNet;
         ShowInfoPanel(_settings.ShowInfoPanel);
+        CountFrames(_settings.ShowFps);
+        ShowReadout();
     }
 
     private void ShowInfoPanel(bool show)
@@ -260,7 +279,7 @@ public partial class MainWindow
             taken.Add("XZZPCB key");
         }
 
-        if (Value("colorTheme") is { Length: > 0 } theme) _settings.LightBoard = theme != "dark";
+        if (Value("colorTheme") is { Length: > 0 } theme) SetTheme(theme != "dark");
         var colors = BoardColors.Names
             .Where(name => BoardColors.TryParse(Value(name), out _))
             .ToDictionary(name => name, Value);
@@ -286,6 +305,8 @@ public partial class MainWindow
             set(Value(name) == "true");
             views++;
         }
+        Flag("showPosition", v => _settings.ShowPosition = v);
+        Flag("showFPS", v => _settings.ShowFps = v);
         Flag("showAnnotations", v => _settings.ShowNotes = v);
         Flag("showNetWeb", v => _settings.ShowNetWeb = v);
         Flag("showPins", v => _settings.ShowPins = v);
@@ -298,6 +319,20 @@ public partial class MainWindow
         Flag("infoPanelCenterZoomNets", v => _settings.ZoomOnNet = v);
         Flag("infoPanelSelectPartsOnNet", v => _settings.PartsOnNet = v);
         if (views > 0) taken.Add("view options");
+
+        var sizes = false;
+        if (int.TryParse(Value("dpi"), out var dpi))
+        {
+            _settings.Scale = Math.Clamp(dpi, 50, 300);
+            sizes = true;
+        }
+        // The original's usual font size is 20, which looks like 14 here.
+        if (double.TryParse(Value("fontSize"), NumberStyles.Float, CultureInfo.InvariantCulture, out var font))
+        {
+            _settings.FontSize = (int)Math.Clamp(Math.Round(font * 0.7), 10, 24);
+            sizes = true;
+        }
+        if (sizes) taken.Add("sizes");
 
         if (Value("pdfSoftwarePath") is { Length: > 0 } sumatra)
         {

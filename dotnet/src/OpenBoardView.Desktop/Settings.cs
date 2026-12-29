@@ -20,10 +20,17 @@ public sealed class Settings
     public bool ZoomOnNet { get; set; } = true;
     public bool PartsOnNet { get; set; } = true;
     public bool SidebarCollapsed { get; set; }
+    public bool ShowPosition { get; set; } = true;
+    public bool ShowFps { get; set; }
+    /// <summary>Size of the whole interface, in percent, on top of the system's scaling.</summary>
+    public int Scale { get; set; } = 100;
+    public int FontSize { get; set; } = 14;
     public bool LightBoard { get; set; }
     public bool ShowImages { get; set; } = true;
     /// <summary>Board colours that differ from the theme, as RRGGBBAA.</summary>
     public Dictionary<string, string> Colors { get; set; } = [];
+    /// <summary>The changed colours of the theme that is not in use.</summary>
+    public Dictionary<string, string> OtherColors { get; set; } = [];
     /// <summary>Shortcuts that differ from the defaults, by action.</summary>
     public Dictionary<string, string> Keys { get; set; } = [];
     public string SumatraPath { get; set; } = "";

@@ -42,6 +42,19 @@ public static class BoardColors
 
     public static IEnumerable<string> Names => Table.Select(c => c.Name);
 
+    /// <summary>The colours the board view draws with, for the editor.</summary>
+    public static IEnumerable<string> Editable => Names.Where(n => n != "pinSelectedColor");
+
+    /// <summary>A name from obv.conf as words: pinSameNetFillColor is "Pin same net fill".</summary>
+    public static string Label(string name)
+    {
+        var words = System.Text.RegularExpressions.Regex.Replace(name[..^"Color".Length], "(?<=[a-z0-9])(?=[A-Z])", " ")
+            .ToLowerInvariant();
+        return char.ToUpperInvariant(words[0]) + words[1..];
+    }
+
+    public static string Format(uint rgba) => $"0x{rgba:x8}";
+
     /// <summary>A theme's colours, with the given ones replaced.</summary>
     public static IReadOnlyDictionary<string, uint> For(bool light, IReadOnlyDictionary<string, string>? changes = null) =>
         Table.ToDictionary(c => c.Name, c =>
