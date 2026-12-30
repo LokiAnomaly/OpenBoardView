@@ -210,6 +210,7 @@ public partial class MainWindow
         column.Width = new GridLength(show ? Math.Clamp(_settings.InfoPanelWidth, 200, 600) : 0);
         BoardArea.ColumnDefinitions[1].Width = new GridLength(show ? 8 : 0);
         InfoPanel.IsVisible = InfoSplitter.IsVisible = show;
+        ShowCounts();
         _infoShown = true;
         if (show) ShowInfo();
     }

@@ -12,7 +12,9 @@
               HorizontalContentAlignment="Center" ToolTip.Tip="Collapse or expand the menu">
         <TextBlock Classes="glyph" Text="&#xE700;"/>
       </Button>
-      <TextBlock Name="Status" DockPanel.Dock="Bottom" Classes="note label" Margin="12,8"/>
+      <Border Name="CountsBox" DockPanel.Dock="Bottom">
+        <TextBlock Name="Status" Classes="note label" Margin="12,8"/>
+      </Border>
       <ListBox Name="Nav" Background="Transparent" SelectionChanged="OnNavigate">
         <ListBoxItem Classes="page" ToolTip.Tip="Board">
           <Grid ColumnDefinitions="3,8,26,12,*">

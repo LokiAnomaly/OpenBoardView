@@ -329,6 +329,14 @@ public partial class MainWindow : Window
         Control?[] pages = [BoardPage, PartsPage, NetsPage, FilesPage, SettingsPage, AboutPage];
         for (var i = 0; i < pages.Length; i++)
             if (pages[i] is { } page) page.IsVisible = Nav.SelectedIndex == i;
+        ShowCounts();
+    }
+
+    /// <summary>The counts under the menu would repeat the info panel while that is on screen.</summary>
+    private void ShowCounts()
+    {
+        if (CountsBox is not null && InfoPanel is not null && BoardPage is not null)
+            CountsBox.IsVisible = !(BoardPage.IsVisible && InfoPanel.IsVisible);
     }
 
     private void EditNote(NoteTarget target)
