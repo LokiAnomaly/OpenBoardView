@@ -260,4 +260,49 @@ Check("short lists leave their room to the long one",
     SpaceShare.Split(800, [5000, 80, 80], 150).SequenceEqual([640.0, 80, 80]));
 Check("long lists keep a useful height without room", SpaceShare.Split(100, [5000, 5000], 150).SequenceEqual([150.0, 150]));
 
+// A made-up TVW board: one layer, one two-pin part and one bare test pad.
+{
+    var bytes = new MemoryStream();
+    var w = new BinaryWriter(bytes);
+    void U(params int[] values) { foreach (var v in values) w.Write(v); }
+    void B(params byte[] values) => w.Write(values);
+    void T(string text) { B((byte)text.Length); w.Write(Encoding.ASCII.GetBytes(text)); }
+    void Zero(int count) => w.Write(new byte[count]);
+
+    T("O95w-28ps49m 02v9o."); U(1); T(""); T(""); T(""); Zero(3); U(0, 0, 0, 1);
+    U(3, 2, 1); T("TOP"); T("TOP"); T(""); U(1, 0, 0);
+    U(11); U(1, 4000, 2000, 0, 0, 0); // one round shape
+    U(1, 0, 1);
+    U(3, 2);
+    foreach (var (net, x, exposed) in new[] { (0, 10000, false), (1, 20000, false), (1, 30000, true) })
+    {
+        U(net, 10, x, 5000); B(exposed ? (byte)1 : (byte)0, 1, 0, 0);
+        if (exposed) Zero(16);
+        B(0, 0);
+    }
+    U(0, 0, 0);          // lines, arcs, surfaces
+    U(0, 0, 7);          // texts
+    U(0, 0, 4, 0, 0, 0, 0, 0, 0); // test points
+    U(0, 0, 0, 0);
+    U(2, 2); T("GND"); T("VCC");
+    U(0, 0, 4); T(""); U(0, 0);
+    U(0, 7874); for (var i = 0; i < 8; i++) T("");
+    for (var side = 0; side < 2; side++) { U(3); T(""); U(0, 0); U(0, 0); }
+    Zero(48); U(10000); Zero(14);
+    U(1, 0);
+    T("R1"); U(9000, 4000, 21000, 6000, 15000, 5000, 0, 0, 3, 0, 0); B(0); T("10k"); T(""); T(""); T("0402");
+    U(2, 0, 0); U(0, 0, 1); T("1"); U(0); U(8, 0, 2); T("2");
+    U(0);
+
+    var tvw = BoardLoader.Read(bytes.ToArray());
+    Check("TVW part and pins", tvw.Parts[0] is { Name: "R1", Side: OpenBoardView.Core.Side.Top, ManufacturerCode: "10k 0402" } &&
+        tvw.Pins.Take(2).Select(p => (p.Position.X, p.Position.Y, p.Net, p.Radius))
+            .SequenceEqual([(100, 50, "GND", 10.0), (200, 50, "VCC", 10.0)]));
+    Check("TVW bare copper is a test pad", tvw.Nails is [{ Net: "VCC", Position.X: 300 }] && tvw.Pins.Count == 3);
+    var cut = false;
+    try { BoardLoader.Read(bytes.ToArray()[..200]); }
+    catch (InvalidDataException) { cut = true; }
+    Check("a cut off TVW file is refused", cut);
+}
+
 return failed == 0 ? 0 : 1;

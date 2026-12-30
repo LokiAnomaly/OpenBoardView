@@ -11,6 +11,8 @@ Works so far:
 - The original's behaviour settings: zoom and pan steps, flip mode, pin shapes and sizes and more.
 - Light or dark board colours, your own shortcuts, and import of the original's obv.conf.
 - Background pictures per board side, and "find in PDF" with SumatraPDF.
+- Tebo-ICT View (.tvw) files. They have no board outline, so a rectangle is drawn around the pins. Traces and
+  inner layers are not shown.
 - BRD, BRD2, BDV, BVR, BVR3, GenCAD and panel .cad, CST, ASC, FZ and CAE files. Encrypted FZ and CAE files need
   your key, entered under Settings.
 - Notes on a board (right-click), stored like the original's, so existing ones show up.
