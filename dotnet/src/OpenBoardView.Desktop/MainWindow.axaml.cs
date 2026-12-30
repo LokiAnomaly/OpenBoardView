@@ -97,7 +97,8 @@ public partial class MainWindow : Window
     private void ShowVersion()
     {
         var program = typeof(MainWindow).Assembly;
-        VersionText.Text = $"Version {program.GetName().Version?.ToString(3)}";
+        VersionText.Text = $"OpenBoardView {program.GetName().Version?.ToString(3)}";
+        SettingsFolderText.Text = Settings.Folder;
         string Read(string name)
         {
             using var reader = new StreamReader(program.GetManifestResourceStream(name)!);
@@ -112,6 +113,16 @@ public partial class MainWindow : Window
 
     private async void OnOpenRepository(object? sender, RoutedEventArgs e) =>
         await Launcher.LaunchUriAsync(new Uri("https://github.com/LokiAnomaly/OpenBoardView"));
+
+    private async void OnOpenUpstream(object? sender, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(new Uri("https://github.com/OpenBoardView/OpenBoardView"));
+
+    private async void OnOpenSettingsFolder(object? sender, RoutedEventArgs e)
+    {
+        // Nothing has been saved yet on a first run.
+        var folder = Directory.CreateDirectory(Settings.Folder);
+        await Launcher.LaunchDirectoryInfoAsync(folder);
+    }
 
     private void UpdateBackdrop(bool active)
     {

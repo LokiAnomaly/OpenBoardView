@@ -51,9 +51,11 @@ public sealed class Settings
         if (RecentFiles.Count > 10) RecentFiles.RemoveRange(10, RecentFiles.Count - 10);
     }
 
-    private static string FilePath => Path.Combine(
+    public static string Folder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
-        "OpenBoardView", "settings.json");
+        "OpenBoardView");
+
+    private static string FilePath => Path.Combine(Folder, "settings.json");
 
     public static Settings Load()
     {

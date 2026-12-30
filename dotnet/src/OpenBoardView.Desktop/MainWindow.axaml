@@ -315,35 +315,46 @@
         <StackPanel>
           <TextBlock Classes="title" Text="About"/>
           <Border Classes="card">
-            <StackPanel Spacing="8">
-              <StackPanel Orientation="Horizontal" Spacing="16">
-                <Image Source="/Assets/icon.png" Width="64" Height="64"/>
-                <StackPanel VerticalAlignment="Center" Spacing="4">
-                  <TextBlock Text="OpenBoardView, C# edition" FontWeight="SemiBold"/>
-                  <TextBlock Name="VersionText" Classes="note"/>
-                </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="16">
+              <Image Source="/Assets/icon.png" Width="48" Height="48"/>
+              <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock Name="VersionText" FontWeight="SemiBold"/>
+                <TextBlock Classes="note" Text="Board file viewer for circuit board repair, C# edition."/>
               </StackPanel>
-              <TextBlock Text="Loki Δ∇∆ (LokiAnomaly)"/>
-              <Button Click="OnOpenRepository" HorizontalAlignment="Left" ToolTip.Tip="Open in the browser">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Classes="glyph" Text="&#xE8A7;"/>
-                  <TextBlock Text="https://github.com/LokiAnomaly/OpenBoardView" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
             </StackPanel>
           </Border>
           <Border Classes="card">
-            <StackPanel Spacing="8">
-              <TextBlock Text="Licence" FontWeight="SemiBold"/>
-              <TextBlock TextWrapping="Wrap" Text="Copyright © 2026 Loki Δ∇∆ (LokiAnomaly). The C# edition is free software under the GNU General Public License, version 3. It comes with no warranty."/>
-              <TextBlock TextWrapping="Wrap" Text="It is based on OpenBoardView, copyright © 2016 Chloridite and OpenBoardView contributors, used under the MIT License. Both licence texts are below."/>
-              <Expander Header="Read the licences" HorizontalAlignment="Stretch">
-                <ScrollViewer MaxHeight="360">
-                  <SelectableTextBlock Name="LicenseText" TextWrapping="Wrap" FontSize="12"/>
-                </ScrollViewer>
-              </Expander>
+            <StackPanel Spacing="2">
+              <TextBlock Text="Made by Loki Δ∇∆ (LokiAnomaly)" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Classes="note" Text="Copyright © 2026 LokiAnomaly. Open source under GPL-3.0, without any warranty."/>
             </StackPanel>
           </Border>
+          <Border Classes="card">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Based on OpenBoardView by Chloridite and contributors" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Classes="note" Text="MIT License. Copyright © 2016."/>
+              <Button Content="github.com/OpenBoardView/OpenBoardView" Click="OnOpenUpstream" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Project" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Classes="note" Text="Source code, releases and issue tracker"/>
+              <Button Content="github.com/LokiAnomaly/OpenBoardView" Click="OnOpenRepository" Classes="accent" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Settings" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Classes="note" Name="SettingsFolderText"/>
+              <Button Content="Open folder" Click="OnOpenSettingsFolder" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+          <Expander Header="Read the licences" HorizontalAlignment="Stretch">
+            <ScrollViewer MaxHeight="360">
+              <SelectableTextBlock Name="LicenseText" TextWrapping="Wrap" FontSize="12"/>
+            </ScrollViewer>
+          </Expander>
         </StackPanel>
       </ScrollViewer>
     </Grid>
