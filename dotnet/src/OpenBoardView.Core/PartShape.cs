@@ -26,17 +26,17 @@ public sealed record PartShape(
         (108, 112, 30), (64, 68, 25), (18, 22, 5), (28, 32, 10),
     ];
 
-    public static PartShape For(string name, IReadOnlyList<BoardPoint> pins, Bounds bounds)
+    public static PartShape For(string name, IReadOnlyList<BoardPoint> pins, Bounds bounds, double padRadius = 0)
     {
         var count = pins.Count;
         bool Starts(string letters) => name.Take(2).Any(letters.Contains);
 
         var distance = Math.Sqrt(bounds.Width * bounds.Width + bounds.Height * bounds.Height);
         var pinRadius = DefaultPinRadius;
-        var margin = BoxMargin;
+        var margin = Math.Max(BoxMargin, padRadius);
         if (count < 4 && name.Length > 0 && name[0] is not ('U' or 'Q'))
             foreach (var p in Passives)
-                if (distance > p.From && distance < p.To) { pinRadius = margin = p.Radius; break; }
+                if (distance > p.From && distance < p.To) { pinRadius = p.Radius; margin = Math.Max(p.Radius, padRadius); break; }
 
         double left = bounds.Left - margin, right = bounds.Right + margin;
         double bottom = bounds.Bottom - margin, top = bounds.Top + margin;
@@ -54,12 +54,14 @@ public sealed record PartShape(
             (PointD, double)? circle = null;
             if (Starts("L") && distance > 50)
             {
-                pinRadius = across = 15;
+                pinRadius = 15;
+                across = Math.Max(15, padRadius);
                 along = distance / 2;
             }
             else if (Starts("C") && distance > 90)
             {
-                pinRadius = across = 15;
+                pinRadius = 15;
+                across = Math.Max(15, padRadius);
                 along = distance / 4;
                 circle = (new((a.X + b.X) / 2, (a.Y + b.Y) / 2), distance / 3);
             }
@@ -75,10 +77,20 @@ public sealed record PartShape(
         if (count >= 4 && (Starts("UJL") || name.StartsWith("CN", StringComparison.Ordinal)))
         {
             var hull = ConvexHull(all);
-            if (hull.Count >= 3) return new(SmallestRectangle(hull, margin), hull, pinRadius, null);
+            if (hull.Count >= 3)
+            {
+                // Tilt the box only when that is clearly tighter. Parts with pins scattered over the
+                // board would otherwise be drawn as large slanted shapes across everything else.
+                var tilted = SmallestRectangle(hull, margin);
+                if (Area(tilted) < 0.8 * Area(box)) return new(tilted, [], pinRadius, null);
+            }
         }
         return new(box, [], pinRadius, null);
     }
+
+    private static double Area(PointD[] r) =>
+        Math.Sqrt(Math.Pow(r[1].X - r[0].X, 2) + Math.Pow(r[1].Y - r[0].Y, 2)) *
+        Math.Sqrt(Math.Pow(r[2].X - r[1].X, 2) + Math.Pow(r[2].Y - r[1].Y, 2));
 
     private static PointD Rotate(PointD p, PointD origin, double angle)
     {

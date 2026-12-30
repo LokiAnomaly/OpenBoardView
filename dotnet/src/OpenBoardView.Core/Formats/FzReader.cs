@@ -99,7 +99,7 @@ public static class FzReader
 
     private static BoardFile Parse(byte[] content, byte[] description)
     {
-        var file = new BoardFile();
+        var file = new BoardFile { HasPadSizes = true };
         var ids = new Dictionary<string, int>(StringComparer.Ordinal);
         var multiplier = 1f;
         var block = 0;
@@ -149,7 +149,7 @@ public static class FzReader
                         Name = number.Length == 0 || number == "0" ? Field(4) : null,
                         Position = new BoardPoint((int)(Real(5) * multiplier), (int)(Real(6) * multiplier)),
                         Probe = (int)Real(7),
-                        Radius = Math.Max(Real(8) / 100, 0.5) * multiplier,
+                        Radius = Real(8) * multiplier,
                         Side = file.Parts[part - 1].Side,
                     });
                     break;

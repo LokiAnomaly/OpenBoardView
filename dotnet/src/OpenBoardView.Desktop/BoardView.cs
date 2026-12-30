@@ -369,7 +369,7 @@ public sealed class BoardView : Control
         var visible = area.Inflate(20);
 
         var highlighted = _parts.ToHashSet();
-        foreach (var part in _board.Components)
+        foreach (var part in _board.DrawOrder)
         {
             if (part.IsTestPads || !(_view.Shows(part.Part.Side) || highlighted.Contains(part))) continue;
             if (ScreenBox(part).Intersects(visible))
@@ -484,14 +484,20 @@ public sealed class BoardView : Control
             var box = ScreenBox(part);
             if (!box.Intersects(visible) || box.Width < 14 || box.Height < 7) continue;
             var label = Label(part.Name, PartText);
-            var scale = Math.Min(box.Width * 0.7 / label.Width, box.Height * 0.7 / label.Height);
+            // Names run along the part: tall parts get theirs turned a quarter.
+            var turned = box.Height > box.Width * 1.3;
+            var (along, across) = turned ? (box.Height, box.Width) : (box.Width, box.Height);
+            var scale = Math.Min(along * 0.7 / label.Width, across * 0.7 / label.Height);
             scale = Math.Min(scale, 96 / LabelSize);
             if (scale * LabelSize < 6) continue;
-            var x = box.Center.X - label.Width * scale / 2;
-            var y = box.Center.Y - label.Height * scale / 2;
+            var place = Matrix.CreateTranslation(-label.Width / 2, -label.Height / 2) *
+                        Matrix.CreateScale(scale, scale) *
+                        Matrix.CreateRotation(turned ? -Math.PI / 2 : 0) *
+                        Matrix.CreateTranslation(box.Center.X, box.Center.Y);
             // Big names lie across pins, so they are faint.
             using (context.PushOpacity(scale * LabelSize > 24 ? 0.4 : 1))
-                DrawScaled(context, label, x, y, scale);
+            using (context.PushTransform(place))
+                context.DrawText(label, default);
         }
     }
 

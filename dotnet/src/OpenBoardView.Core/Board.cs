@@ -30,11 +30,14 @@ public sealed class Board
             var pins = pinsByPart[i + 1].ToList();
             var points = pins.Count > 0 ? pins.Select(p => p.Position).ToList() : [part.P1, part.P2];
             var bounds = Bounds.Of(points);
-            var shape = PartShape.For(part.Name, pins.Select(p => p.Position).ToList(), bounds);
-            // As in the original, the drawn pin size comes from the kind of part, not from the file.
-            foreach (var pin in pins) pin.Radius = shape.PinRadius;
+            var pad = file.HasPadSizes && pins.Count > 0 ? pins.Max(p => p.Radius) : 0;
+            var shape = PartShape.For(part.Name, pins.Select(p => p.Position).ToList(), bounds, pad);
+            // The pin size comes from the file where it has real ones, else from the kind of part.
+            foreach (var pin in pins)
+                if (!file.HasPadSizes || pin.Radius <= 0) pin.Radius = shape.PinRadius;
             return new Component(part, pins, bounds, shape);
         }).ToList();
+        DrawOrder = Components.OrderByDescending(c => c.Bounds.Width * c.Bounds.Height).ToList();
         Nets = file.Pins.Where(p => IsConnected(p.Net)).ToLookup(p => p.Net, StringComparer.OrdinalIgnoreCase);
 
         Segments = file.Segments;
@@ -49,6 +52,9 @@ public sealed class Board
     }
 
     public IReadOnlyList<BoardPoint> Outline { get; }
+
+    /// <summary>Largest first, so that a large part never covers a small one.</summary>
+    public IReadOnlyList<Component> DrawOrder { get; }
     public IReadOnlyList<(BoardPoint From, BoardPoint To)> Segments { get; }
     public IReadOnlyList<Pin> Pins { get; }
     public IReadOnlyList<Component> Components { get; }

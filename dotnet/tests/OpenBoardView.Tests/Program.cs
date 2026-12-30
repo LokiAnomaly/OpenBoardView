@@ -97,7 +97,9 @@ Check("large capacitor is angled and marked", capacitor.Circle is not null && ca
 var tilted = Shape("U1", (0, 0), (100, 100), (50, 150), (-50, 50), (25, 75));
 double Side(int i) => Math.Sqrt(Math.Pow(tilted.Outline[i + 1].X - tilted.Outline[i].X, 2) + Math.Pow(tilted.Outline[i + 1].Y - tilted.Outline[i].Y, 2));
 Check("tilted IC gets the smallest rectangle",
-    tilted.Hull.Count == 4 && Math.Abs(Side(0) * Side(1) - (100 * Math.Sqrt(2) + 14 + 6) * (50 * Math.Sqrt(2) + 14 + 6)) < 1e-6);
+    tilted.Hull.Count == 0 && Math.Abs(Side(0) * Side(1) - (100 * Math.Sqrt(2) + 14 + 6) * (50 * Math.Sqrt(2) + 14 + 6)) < 1e-6);
+var scattered = Shape("CN2", (0, 0), (1000, 30), (970, 1000), (-30, 960), (500, 500));
+Check("scattered pins give an upright box", scattered.Outline.Select(p => p.X).Distinct().Count() == 2);
 Check("parts with coinciding pins do not fail", Shape("U2", (5, 5), (5, 5), (5, 5), (5, 5)).Outline.Count == 4);
 Check("natural order", new[] { "R10", "r2", "C1", "R2A" }.Order(NaturalOrder.Instance).SequenceEqual(["C1", "r2", "R2A", "R10"]));
 Check("part list is filtered and sorted", board.PartList("c1").Select(c => c.Name).SequenceEqual(["C1", "C10", "C11", "C12"]));

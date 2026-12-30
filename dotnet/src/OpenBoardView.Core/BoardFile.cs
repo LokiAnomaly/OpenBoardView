@@ -47,6 +47,9 @@ public sealed class BoardFile
     public const string TestPadPart = "...";
 
     public List<BoardPoint> Outline { get; } = [];
+
+    /// <summary>Set when the pin radii are the real pad sizes and should be drawn as they are.</summary>
+    public bool HasPadSizes { get; set; }
     /// <summary>The outline as separate lines, for formats that do not give it as one polygon.</summary>
     public List<(BoardPoint From, BoardPoint To)> Segments { get; } = [];
     public List<Part> Parts { get; } = [];
