@@ -305,4 +305,18 @@ Check("long lists keep a useful height without room", SpaceShare.Split(100, [500
     Check("a cut off TVW file is refused", cut);
 }
 
+{
+    var kicad = BoardLoader.Load(Path.Combine(samples, "demo.kicad_pcb"));
+    Check("KiCad turns and places pads", kicad.Pins.Select(p => (p.Position.X, p.Position.Y, p.Net))
+        .SequenceEqual([(394, -157, "GND"), (394, -236, "VCC"), (787, -197, "GND")]));
+    Check("KiCad parts, sides and outline", kicad.Parts is [{ Name: "R1", ThroughHole: false }, { Name: "J1", ThroughHole: true }] &&
+        kicad.Parts[1].ManufacturerCode == "pins \"A\" Header" && new Board(kicad).Bounds is { Width: 1000, Height: 500 });
+
+    var eagle = BoardLoader.Load(Path.Combine(samples, "demo-eagle.brd"));
+    Check("Eagle turns and mirrors pads", eagle.Pins.Select(p => (p.Position.X, p.Position.Y, p.Net))
+        .SequenceEqual([(394, 236, "GND"), (394, 157, "UNCONNECTED"), (748, 197, "GND"), (827, 197, "UNCONNECTED")]));
+    Check("Eagle sides and curved outline", eagle.Parts[1].Side == OpenBoardView.Core.Side.Bottom &&
+        eagle.Pins[2].Side == OpenBoardView.Core.Side.Bottom && new Board(eagle).Bounds is { Width: >= 1248 and <= 1250, Height: 500 });
+}
+
 return failed == 0 ? 0 : 1;

@@ -13,6 +13,8 @@ Works so far:
 - Background pictures per board side, and "find in PDF" with SumatraPDF.
 - Tebo-ICT View (.tvw) files. They have no board outline, so a rectangle is drawn around the pins. Traces and
   inner layers are not shown.
+- KiCad (.kicad_pcb) boards, and Eagle (.brd) boards saved as XML, which is Eagle 6 and later. Pads, nets and the
+  board outline are shown, but not traces, vias or copper areas.
 - BRD, BRD2, BDV, BVR, BVR3, GenCAD and panel .cad, CST, ASC, FZ and CAE files. Encrypted FZ and CAE files need
   your key, entered under Settings.
 - Notes on a board (right-click), stored like the original's, so existing ones show up.

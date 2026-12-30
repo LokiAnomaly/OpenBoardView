@@ -21,6 +21,9 @@ public static class BoardLoader
     {
         // Binary, and first so that text inside it is not taken for another format.
         if (TvwReader.Matches(data)) return TvwReader.Read(data);
+        if (KiCadReader.Matches(data)) return KiCadReader.Read(data);
+        // Before the other .brd formats, which look for words anywhere in the file.
+        if (EagleReader.Matches(data)) return EagleReader.Read(data);
         if (GenCadReader.Matches(data)) return GenCadReader.Read(data);
         if (AdReader.Matches(data)) return AdReader.Read(data);
         if (PanelCadReader.Matches(data)) return PanelCadReader.Read(data);

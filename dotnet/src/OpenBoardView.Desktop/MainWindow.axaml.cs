@@ -165,7 +165,7 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open a board file",
-            FileTypeFilter = [new FilePickerFileType("Board files") { Patterns = ["*.brd", "*.brd2", "*.cad", "*.fz", "*.cae", "*.bdv", "*.bvr", "*.bvr3", "*.cst", "*.asc", "*.bom", "*.pcb", "*.pcbdoc", "*.tvw"] }, FilePickerFileTypes.All],
+            FileTypeFilter = [new FilePickerFileType("Board files") { Patterns = ["*.brd", "*.brd2", "*.cad", "*.fz", "*.cae", "*.bdv", "*.bvr", "*.bvr3", "*.cst", "*.asc", "*.bom", "*.pcb", "*.pcbdoc", "*.tvw", "*.kicad_pcb"] }, FilePickerFileTypes.All],
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) LoadBoard(path);
     }
