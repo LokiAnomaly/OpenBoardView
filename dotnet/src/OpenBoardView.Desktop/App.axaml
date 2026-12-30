@@ -26,6 +26,20 @@
           <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#0F000000"/>
           <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="#0F000000"/>
           <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#0F000000"/>
+          <!-- Scroll bars have no track of their own, so Mica shows behind the thumb. -->
+          <SolidColorBrush x:Key="ScrollBarBackground" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarTrackFill" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarTrackStroke" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBackground" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBackgroundPointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBackgroundDisabled" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBorderBrush" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBorderBrushPointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ListFill" Color="#80FFFFFF"/>
+          <SolidColorBrush x:Key="ListStroke" Color="#24000000"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="SolidFill" Color="#FF202020"/>
@@ -42,6 +56,20 @@
           <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#19000000"/>
           <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="#19000000"/>
           <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#19000000"/>
+          <!-- Scroll bars have no track of their own, so Mica shows behind the thumb. -->
+          <SolidColorBrush x:Key="ScrollBarBackground" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarTrackFill" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarTrackStroke" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBackground" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBackgroundPointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBackgroundDisabled" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBorderBrush" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarButtonBorderBrushPointerOver" Color="#00000000"/>
+          <SolidColorBrush x:Key="ListFill" Color="#40000000"/>
+          <SolidColorBrush x:Key="ListStroke" Color="#24FFFFFF"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -86,6 +114,20 @@
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="16"/>
       <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+
+    <!-- Pin lists: a box of their own, with a line between rows -->
+    <Style Selector="Border.pins">
+      <Setter Property="Background" Value="{DynamicResource ListFill}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ListStroke}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+      <Setter Property="Margin" Value="0,0,0,12"/>
+    </Style>
+    <Style Selector="ListBox.pins ListBoxItem">
+      <Setter Property="BorderBrush" Value="{DynamicResource ListStroke}"/>
+      <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
 
     <!-- Sidebar entry: soft fill on hover, accent bar when selected -->

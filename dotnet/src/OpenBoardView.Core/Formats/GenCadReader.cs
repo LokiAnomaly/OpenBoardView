@@ -89,12 +89,18 @@ public static class GenCadReader
             };
             var part = new Part { Name = name, Side = side, P1 = position, P2 = position };
 
+            // The part info: the device name, then the shape. Spaces in the name become "_", as in the original.
+            if (block.FirstOrDefault(l => l.Keyword == "DEVICE") is { Rest.Length: > 0 } device)
+                part.ManufacturerCode = Unquote(device.Rest).Replace(' ', '_');
+
             var reference = block.FirstOrDefault(l => l.Keyword == "SHAPE");
             if (reference is { Args.Count: > 0 })
             {
                 var shape = reference.Args[0];
                 // Some exporters write the same component twice.
                 if (!seen.Add((side, position, shape))) continue;
+                if (shape.Length > 0)
+                    part.ManufacturerCode = part.ManufacturerCode is { Length: > 0 } info ? $"{info} SHAPE {shape}" : shape;
                 if (shapes.TryGetValue(shape, out var pins))
                 {
                     var mirrorX = reference.Args.ElementAtOrDefault(1) == "MIRRORX";

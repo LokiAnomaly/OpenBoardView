@@ -81,6 +81,7 @@ public partial class MainWindow
             FontSize = 12,
             Background = Brushes.Transparent,
         };
+        list.Classes.Add("pins");
         list.SelectionChanged += (_, _) =>
         {
             // Posted, because showing the pin rebuilds this very list.
@@ -98,7 +99,9 @@ public partial class MainWindow
         if (part.Part.ManufacturerCode is { Length: > 0 } code)
             stack.Children.Add(new TextBlock { Text = code, TextWrapping = TextWrapping.Wrap, FontSize = 12 });
         stack.Children.Add(buttons);
-        stack.Children.Add(list);
+        var frame = new Border { Child = list };
+        frame.Classes.Add("pins");
+        stack.Children.Add(frame);
         _pinLists.Add((list, pins.Count));
         return stack;
     }

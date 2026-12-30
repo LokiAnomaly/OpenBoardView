@@ -69,6 +69,7 @@ Check("view transform: all rotations and both sides", roundTrips);
 var cad = BoardLoader.Load(Path.Combine(samples, "demo.cad"));
 Check("GenCAD drops the duplicate component", cad.Parts.Count == 7 && cad.Segments.Count > 8);
 Check("GenCAD outline comes from the segments", new Board(cad).Bounds is { Width: 1000, Height: 900 });
+Check("GenCAD part info has the device and shape", cad.Parts.Any(p => p.ManufacturerCode?.StartsWith("10k_1% SHAPE ") == true));
 
 var fzKey = FzReader.ParseKey(File.ReadAllText(Path.Combine(samples, "demo.fz.key")));
 var fz = BoardLoader.Load(Path.Combine(samples, "demo.fz"), fzKey);
