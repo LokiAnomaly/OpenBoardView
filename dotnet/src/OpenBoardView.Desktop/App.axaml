@@ -40,6 +40,10 @@
           <SolidColorBrush x:Key="ScrollBarButtonBorderBrushPointerOver" Color="#00000000"/>
           <SolidColorBrush x:Key="ListFill" Color="#80FFFFFF"/>
           <SolidColorBrush x:Key="ListStroke" Color="#24000000"/>
+          <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#72000000"/>
+          <SolidColorBrush x:Key="ScrollBarThumbBackgroundColor" Color="#72000000"/>
+          <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#9E000000"/>
+          <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#9E000000"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="SolidFill" Color="#FF202020"/>
@@ -70,6 +74,10 @@
           <SolidColorBrush x:Key="ScrollBarButtonBorderBrushPointerOver" Color="#00000000"/>
           <SolidColorBrush x:Key="ListFill" Color="#40000000"/>
           <SolidColorBrush x:Key="ListStroke" Color="#24FFFFFF"/>
+          <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#8BFFFFFF"/>
+          <SolidColorBrush x:Key="ScrollBarThumbBackgroundColor" Color="#8BFFFFFF"/>
+          <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#C5FFFFFF"/>
+          <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#C5FFFFFF"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -128,6 +136,54 @@
     <Style Selector="ListBox.pins ListBoxItem">
       <Setter Property="BorderBrush" Value="{DynamicResource ListStroke}"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+
+    <!-- Windows 11 scroll bars: a thin rounded thumb that widens under the pointer -->
+    <Style Selector="ScrollBar /template/ Thumb">
+      <Setter Property="RenderTransform" Value="none"/>
+    </Style>
+    <Style Selector="ScrollBar /template/ Thumb /template/ Border">
+      <Setter Property="CornerRadius" Value="3"/>
+    </Style>
+    <Style Selector="ScrollBar:vertical /template/ Thumb /template/ Border">
+      <Setter Property="Width" Value="2"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="Transitions">
+        <Transitions><DoubleTransition Property="Width" Duration="0:0:0.1"/></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ScrollBar:horizontal /template/ Thumb /template/ Border">
+      <Setter Property="Height" Value="2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Transitions">
+        <Transitions><DoubleTransition Property="Height" Duration="0:0:0.1"/></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ScrollBar:vertical[IsExpanded=true] /template/ Thumb /template/ Border">
+      <Setter Property="Width" Value="6"/>
+    </Style>
+    <Style Selector="ScrollBar:horizontal[IsExpanded=true] /template/ Thumb /template/ Border">
+      <Setter Property="Height" Value="6"/>
+    </Style>
+    <Style Selector="ScrollBar:vertical /template/ RepeatButton#PART_LineUpButton PathIcon">
+      <Setter Property="Data" Value="M 0,8 L 5,0 L 10,8 Z"/>
+      <Setter Property="Width" Value="7"/>
+      <Setter Property="Height" Value="7"/>
+    </Style>
+    <Style Selector="ScrollBar:vertical /template/ RepeatButton#PART_LineDownButton PathIcon">
+      <Setter Property="Data" Value="M 0,0 L 10,0 L 5,8 Z"/>
+      <Setter Property="Width" Value="7"/>
+      <Setter Property="Height" Value="7"/>
+    </Style>
+    <Style Selector="ScrollBar:horizontal /template/ RepeatButton#PART_LineUpButton PathIcon">
+      <Setter Property="Data" Value="M 8,0 L 8,10 L 0,5 Z"/>
+      <Setter Property="Width" Value="7"/>
+      <Setter Property="Height" Value="7"/>
+    </Style>
+    <Style Selector="ScrollBar:horizontal /template/ RepeatButton#PART_LineDownButton PathIcon">
+      <Setter Property="Data" Value="M 0,0 L 8,5 L 0,10 Z"/>
+      <Setter Property="Width" Value="7"/>
+      <Setter Property="Height" Value="7"/>
     </Style>
 
     <!-- Sidebar entry: soft fill on hover, accent bar when selected -->

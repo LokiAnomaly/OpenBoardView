@@ -75,10 +75,6 @@
             </DockPanel>
             <WrapPanel Name="ViewBar">
               <WrapPanel.Styles>
-                <Style Selector="CheckBox">
-                  <Setter Property="Margin" Value="0,0,12,0"/>
-                  <Setter Property="MinWidth" Value="0"/>
-                </Style>
                 <Style Selector="Button">
                   <Setter Property="Margin" Value="0,0,4,0"/>
                   <Setter Property="MinWidth" Value="34"/>
@@ -92,17 +88,34 @@
               <Button Content="Flip" Click="OnFlip"/>
               <Button Content="Mirror" Click="OnMirror"/>
               <Button Content="Fit" Click="OnFit" Margin="0,0,16,0"/>
-              <CheckBox Name="NotesBox" Content="Notes" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="NetWebBox" Content="Net web" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="PinsBox" Content="Pins" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="PinNamesBox" Content="Pin names" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="PartNamesBox" Content="Part names" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="ImageBox" Content="Image" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="FillBoardBox" Content="Fill board" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="FillPartsBox" Content="Fill parts" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="InfoBox" Content="Info panel" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="PositionBox" Content="Position" IsCheckedChanged="OnViewOption"/>
-              <CheckBox Name="FpsBox" Content="FPS" IsCheckedChanged="OnViewOption"/>
+              <Button Content="View ▾" ToolTip.Tip="Choose what is shown">
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedLeft">
+                    <StackPanel Orientation="Horizontal" Spacing="24">
+                    <StackPanel>
+                      <TextBlock Classes="note" Text="Board" Margin="0,0,0,4"/>
+                      <CheckBox Name="FillBoardBox" Content="Fill board" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="FillPartsBox" Content="Fill parts" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="PinsBox" Content="Pins" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="ImageBox" Content="Image" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="NetWebBox" Content="Net web" IsCheckedChanged="OnViewOption"/>
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Classes="note" Text="Labels" Margin="0,0,0,4"/>
+                      <CheckBox Name="PartNamesBox" Content="Part names" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="PinNamesBox" Content="Pin names" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="NotesBox" Content="Notes" IsCheckedChanged="OnViewOption"/>
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Classes="note" Text="Window" Margin="0,0,0,4"/>
+                      <CheckBox Name="InfoBox" Content="Info panel" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="PositionBox" Content="Position" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="FpsBox" Content="FPS" IsCheckedChanged="OnViewOption"/>
+                    </StackPanel>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
             </WrapPanel>
           </StackPanel>
         </Border>
