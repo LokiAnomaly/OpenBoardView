@@ -252,4 +252,9 @@ Check("GVariant strings round trip", GVariant.FirstString("x.SelectionChanged ("
         SearchPipe.Name("a.pdf") == SearchPipe.Name(Path.GetFullPath("a.pdf")));
 }
 
+Check("a single long list takes all the room", SpaceShare.Split(800, [5000], 150).SequenceEqual([800.0]));
+Check("short lists leave their room to the long one",
+    SpaceShare.Split(800, [5000, 80, 80], 150).SequenceEqual([640.0, 80, 80]));
+Check("long lists keep a useful height without room", SpaceShare.Split(100, [5000, 5000], 150).SequenceEqual([150.0, 150]));
+
 return failed == 0 ? 0 : 1;

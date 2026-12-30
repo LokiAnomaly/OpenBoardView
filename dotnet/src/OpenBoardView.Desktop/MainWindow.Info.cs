@@ -15,9 +15,27 @@ public partial class MainWindow
         public override string ToString() => $"{Pin.Name ?? Pin.Number,4}  {Pin.Net}";
     }
 
+    private readonly List<(ListBox List, int Rows)> _pinLists = [];
+
+    /// <summary>Gives the pin lists the height the panel has left over.</summary>
+    private void FitPinLists()
+    {
+        if (_pinLists.Count == 0 || InfoScroll.Bounds.Height <= 0) return;
+        // Everything in the panel that is not a list keeps its height.
+        var other = InfoContent.Bounds.Height - _pinLists.Sum(l => l.List.Bounds.Height);
+        var wanted = _pinLists
+            .Select(l => l.Rows * (l.List.ContainerFromIndex(0)?.Bounds.Height ?? FontSize * 2.7) + 4)
+            .ToList();
+        var shares = SpaceShare.Split(InfoScroll.Bounds.Height - other, wanted, least: FontSize * 14);
+        for (var n = 0; n < shares.Length; n++)
+            // Small differences are left alone, so that setting a height does not go on forever.
+            if (Math.Abs(_pinLists[n].List.MaxHeight - shares[n]) > 1) _pinLists[n].List.MaxHeight = shares[n];
+    }
+
     private void ShowInfo()
     {
         InfoContent.Children.Clear();
+        _pinLists.Clear();
         var board = View.Board;
         BoardSummary.Text = board is null
             ? "No board loaded."
@@ -59,7 +77,7 @@ public partial class MainWindow
         {
             ItemsSource = pins,
             SelectedItem = pins.FirstOrDefault(e => e.Pin == View.SelectedPin),
-            MaxHeight = 360,
+            MaxHeight = FontSize * 14, // until the panel has been measured
             FontSize = 12,
             Background = Brushes.Transparent,
         };
@@ -81,6 +99,7 @@ public partial class MainWindow
             stack.Children.Add(new TextBlock { Text = code, TextWrapping = TextWrapping.Wrap, FontSize = 12 });
         stack.Children.Add(buttons);
         stack.Children.Add(list);
+        _pinLists.Add((list, pins.Count));
         return stack;
     }
 

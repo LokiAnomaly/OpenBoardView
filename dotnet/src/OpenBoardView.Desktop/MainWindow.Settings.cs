@@ -207,12 +207,27 @@ public partial class MainWindow
         var column = BoardArea.ColumnDefinitions[2];
         // Keep the width the user dragged it to, but not the one the window starts with.
         if (_infoShown && InfoPanel.IsVisible && column.Width.Value > 0) _settings.InfoPanelWidth = column.Width.Value;
-        column.Width = new GridLength(show ? Math.Clamp(_settings.InfoPanelWidth, 200, 600) : 0);
+        // Narrower than this and its texts break up into single letters.
+        column.MinWidth = show ? InfoMinimum : 0;
+        column.Width = new GridLength(show ? Math.Clamp(_settings.InfoPanelWidth, InfoMinimum, 900) : 0);
+        BoardArea.ColumnDefinitions[0].MinWidth = 200;
         BoardArea.ColumnDefinitions[1].Width = new GridLength(show ? 8 : 0);
         InfoPanel.IsVisible = InfoSplitter.IsVisible = show;
         ShowCounts();
         _infoShown = true;
+        FitInfoPanel();
         if (show) ShowInfo();
+    }
+
+    private double InfoMinimum => 270 * Math.Max(1, FontSize / 14);
+
+    /// <summary>A smaller window takes room from the panel, down to its minimum, before cutting it off.</summary>
+    private void FitInfoPanel()
+    {
+        if (!InfoPanel.IsVisible || BoardArea.Bounds.Width <= 0) return;
+        var column = BoardArea.ColumnDefinitions[2];
+        var room = Math.Max(InfoMinimum, BoardArea.Bounds.Width - 208);
+        if (column.Width.Value > room) column.Width = new GridLength(room);
     }
 
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)

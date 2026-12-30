@@ -34,6 +34,7 @@ public partial class MainWindow
         if (_showingSizes || ScaleBox.SelectedItem is not int scale || FontSizeBox.SelectedItem is not int font) return;
         (_settings.Scale, _settings.FontSize) = (scale, font);
         ApplySizes();
+        ShowInfoPanel(_settings.ShowInfoPanel); // its least width goes with the font
         if (SaveSettings() is { } error) Info.Text = error;
     }
 

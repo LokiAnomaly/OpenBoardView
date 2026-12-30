@@ -155,8 +155,8 @@
                 <CheckBox Name="PdfWholeBox" Content="PDF: whole words only" IsCheckedChanged="OnViewOption"/>
                 <CheckBox Name="PdfCaseBox" Content="PDF: case sensitive" IsCheckedChanged="OnViewOption"/>
               </StackPanel>
-              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Name="InfoContent" Spacing="12"/>
+              <ScrollViewer Name="InfoScroll" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Name="InfoContent" Spacing="12" VerticalAlignment="Top"/>
               </ScrollViewer>
             </DockPanel>
           </Border>

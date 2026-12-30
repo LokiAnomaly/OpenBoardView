@@ -40,6 +40,9 @@ public partial class MainWindow : Window
         ShowSettings();
         View.NoteRequested += EditNote;
         View.SelectionChanged += ShowInfo;
+        InfoContent.LayoutUpdated += (_, _) => FitPinLists();
+        InfoScroll.SizeChanged += (_, _) => FitPinLists();
+        BoardArea.SizeChanged += (_, _) => FitInfoPanel();
         View.CursorMoved += OnCursorMoved;
         // Mica where Windows 11 offers it, otherwise the theme's normal background.
         TransparencyLevelHint = [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
