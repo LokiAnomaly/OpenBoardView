@@ -1,4 +1,4 @@
-# OpenBoardView, C# edition (early)
+# OpenBoardView, C# edition
 
 A rewrite of OpenBoardView in C# with Avalonia. The C++ program in `../src` is unchanged.
 
