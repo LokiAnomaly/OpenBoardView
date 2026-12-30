@@ -315,7 +315,12 @@
             <StackPanel Spacing="8">
               <TextBlock Text="Licence" FontWeight="SemiBold"/>
               <TextBlock TextWrapping="Wrap" Text="Copyright © 2026 Loki Δ∇∆ (LokiAnomaly). The C# edition is free software under the GNU General Public License, version 3. It comes with no warranty."/>
-              <TextBlock TextWrapping="Wrap" Text="It is based on OpenBoardView, copyright © 2016 Chloridite and OpenBoardView contributors, used under the MIT License. Both licence texts come with the program."/>
+              <TextBlock TextWrapping="Wrap" Text="It is based on OpenBoardView, copyright © 2016 Chloridite and OpenBoardView contributors, used under the MIT License. Both licence texts are below."/>
+              <Expander Header="Read the licences" HorizontalAlignment="Stretch">
+                <ScrollViewer MaxHeight="360">
+                  <SelectableTextBlock Name="LicenseText" TextWrapping="Wrap" FontSize="12"/>
+                </ScrollViewer>
+              </Expander>
             </StackPanel>
           </Border>
           <Border Classes="card">

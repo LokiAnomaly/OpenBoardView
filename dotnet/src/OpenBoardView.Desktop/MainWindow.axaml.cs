@@ -91,8 +91,17 @@ public partial class MainWindow : Window
         }, TimeSpan.FromSeconds(3));
     }
 
-    private void ShowVersion() =>
-        VersionText.Text = $"Version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
+    private void ShowVersion()
+    {
+        var program = typeof(MainWindow).Assembly;
+        VersionText.Text = $"Version {program.GetName().Version?.ToString(3)}";
+        string Read(string name)
+        {
+            using var reader = new StreamReader(program.GetManifestResourceStream(name)!);
+            return reader.ReadToEnd();
+        }
+        LicenseText.Text = $"{Read("NOTICE.md")}\n\n{Read("LICENSE")}";
+    }
 
     private void UpdateBackdrop(bool active)
     {
