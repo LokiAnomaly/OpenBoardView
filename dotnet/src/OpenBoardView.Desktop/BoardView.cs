@@ -40,14 +40,34 @@ public sealed class BoardView : Control
     private IPen DimPinPen = null!;
     private IPen DimUnconnectedPen = null!;
     private IPen WebPen = null!;
+    private IPen OtherWebPen = null!;
+    private IPen BoardFillPen = null!;
     private IBrush NoteBox = null!;
     private IPen NotePen = null!;
 
     private (BackgroundImage Place, Bitmap? Picture) _top = (new(), null), _bottom = (new(), null);
     private bool _showImages = true;
 
+    private IReadOnlyDictionary<string, uint> _colors = BoardColors.For(light: false);
+    private Tuning _tuning = new();
+    private Typeface _face = Typeface.Default;
+
+    public Tuning Tuning
+    {
+        get => _tuning;
+        set
+        {
+            _tuning = value;
+            _view.FlipVertically = value.FlipVertically;
+            _face = FontFinder.Find(value.FontName) is { } family ? new Typeface(family) : Typeface.Default;
+            RenderOptions.SetEdgeMode(this, value.SlowCpu ? EdgeMode.Aliased : EdgeMode.Unspecified);
+            SetColors(_colors); // also the widths of the lines, and the labels in the old font
+        }
+    }
+
     public void SetColors(IReadOnlyDictionary<string, uint> colors)
     {
+        _colors = colors;
         Color Of(string name, double opacity = 1)
         {
             var c = colors[name];
@@ -63,12 +83,13 @@ public sealed class BoardView : Control
         (PartText, TestPad) = (Fill("partTextColor"), Fill("pinTestPadFillColor"));
         (GroundPen, SameNet, NoteBox) = (Line("pinGroundColor"), Fill("pinSameNetFillColor"), Fill("annotationBoxColor"));
         (OutlinePen, HullPen, PartPen) = (Line("boardOutlineColor", 1.5), Line("partHullColor"), Line("partOutlineColor"));
-        (FoundPen, WebPen) = (Line("partHighlightedColor", 2), Line("pinNetWebColor"));
+        (FoundPen, WebPen) = (Line("partHighlightedColor", 2), Line("pinNetWebColor", _tuning.NetWebThickness));
+        (OtherWebPen, BoardFillPen) = (Line("pinNetWebOSColor", _tuning.NetWebThickness), Line("boardFillColor"));
         (Selected, PinOne, PinTextBack) = (Fill("pinSelectedFillColor"), Fill("pinA1PadColor"), Fill("pinTextBackgroundColor"));
         (PinText, SameNetText, SelectedText) =
             (Fill("pinDefaultTextColor"), Fill("pinSameNetTextColor"), Fill("pinSelectedTextColor"));
         (TipBack, TipText) = (Fill("annotationPopupBackgroundColor"), Fill("annotationPopupTextColor"));
-        (TestPadPen, HaloPen) = (Line("pinTestPadColor"), Line("pinHaloColor", 3));
+        (TestPadPen, HaloPen) = (Line("pinTestPadColor"), Line("pinHaloColor", _tuning.HaloThickness));
         _labels.Clear();
         (PinPen, UnconnectedPen) = (Line("pinDefaultColor"), Line("pinNotConnectedColor"));
         (DimPinPen, DimUnconnectedPen) = (Line("pinDefaultColor", 1, 0.3), Line("pinNotConnectedColor", 1, 0.3));
@@ -95,6 +116,9 @@ public sealed class BoardView : Control
     private IReadOnlyList<Annotation> _notes = [];
     private Board? _board;
     private Pin? _pin, _hoverPin;
+    /// <summary>Nets picked out by a search, beside the selected one.</summary>
+    private readonly HashSet<string> _found = new(StringComparer.OrdinalIgnoreCase);
+    private Point? _pointer;
     private Component? _hoverPart;
     private Annotation? _hoverNote;
     private string? _net;
@@ -107,7 +131,8 @@ public sealed class BoardView : Control
     {
         ClipToBounds = true;
         Focusable = true;
-        SetColors(BoardColors.For(light: false));
+        SetColors(_colors);
+        _view.FlipVertically = _tuning.FlipVertically;
     }
 
     /// <summary>A line describing the selection.</summary>
@@ -133,6 +158,10 @@ public sealed class BoardView : Control
     public bool FillParts { get => _fillParts; set { _fillParts = value; InvalidateVisual(); } }
     public bool FillBoard { get => _fillBoard; set { _fillBoard = value; InvalidateVisual(); } }
 
+    private bool _codeOnBoard;
+    /// <summary>Put the manufacturer's code under a selected part's name, for when the info panel is away.</summary>
+    public bool ShowCodeOnBoard { get => _codeOnBoard; set { _codeOnBoard = value; InvalidateVisual(); } }
+
     /// <summary>Selecting a net brings all of it into view.</summary>
     public bool ZoomOnNet { get; set; } = true;
 
@@ -151,7 +180,7 @@ public sealed class BoardView : Control
 
     public IReadOnlyList<Component> SelectedParts => _parts;
     public Pin? SelectedPin => _pin;
-    public string? SelectedName => _parts.Count > 0 ? _parts[^1].Name : _net;
+    public string? SelectedName => _parts.Count > 0 ? _parts[^1].Name : _net ?? (_found.Count == 1 ? _found.First() : null);
 
     public Board? Board
     {
@@ -159,6 +188,7 @@ public sealed class BoardView : Control
         set
         {
             _parts.Clear();
+            _found.Clear();
             _labels.Clear();
             (_board, _net, _pin, _hoverPin, _hoverPart, _hoverNote, _notes, _needsFit, HasDrawn) =
                 (value, null, null, null, null, null, [], true, false);
@@ -168,11 +198,26 @@ public sealed class BoardView : Control
     }
 
     public void Fit() { _needsFit = true; InvalidateVisual(); }
-    public void Flip() { _view.Flip(); ForgetHover(); }
+    /// <param name="shift">Does the opposite of the "flip around the pointer" setting.</param>
+    public void Flip(bool shift = false)
+    {
+        if (_tuning.FlipAroundPointer ^ shift && _pointer is { } at) _view.FlipAround(at.X, at.Y);
+        else _view.Flip();
+        ForgetHover();
+    }
     public void Rotate(int quarterTurns = 1) { _view.Rotate(quarterTurns); ForgetHover(); }
     public void Mirror() { _view.Mirror(); ForgetHover(); }
     public void Pan(double dx, double dy) { _view.Pan(dx, dy); ForgetHover(); }
-    public void Zoom(double factor) { _view.Zoom(factor, Bounds.Width / 2, Bounds.Height / 2); ForgetHover(); }
+
+    /// <summary>One zoom step in, or out with a negative count.</summary>
+    public void Zoom(double steps, bool fine = false)
+    {
+        _view.Zoom(ZoomFactor(steps, fine), Bounds.Width / 2, Bounds.Height / 2);
+        ForgetHover();
+    }
+
+    private double ZoomFactor(double steps, bool fine) =>
+        Math.Pow(1 + _tuning.ZoomStep / 100, fine ? steps / _tuning.ZoomModifier : steps);
 
     private void ForgetHover()
     {
@@ -194,6 +239,7 @@ public sealed class BoardView : Control
     public void ShowPart(Component part)
     {
         _parts.Clear();
+        _found.Clear();
         _parts.Add(part);
         (_net, _pin) = (null, null);
         Show(part.Part.Side, part.Bounds);
@@ -205,6 +251,7 @@ public sealed class BoardView : Control
         var pins = _board?.Nets[name].ToList();
         if (pins is null || pins.Count == 0) return false;
         _parts.Clear();
+        _found.Clear();
         (_net, _pin) = (pins[0].Net, null);
         AddPartsOnNet(_net);
         ShowNet(pins);
@@ -219,6 +266,7 @@ public sealed class BoardView : Control
         var owner = _board.ComponentOf(pin);
         // The part whose list was used stays highlighted and last.
         _parts.Clear();
+        _found.Clear();
         _pin = pin;
         _net = Board.IsConnected(pin.Net) ? pin.Net : null;
         if (_net is not null && !IsGround(_net))
@@ -238,8 +286,28 @@ public sealed class BoardView : Control
     public void ClearSelection()
     {
         _parts.Clear();
+        _found.Clear();
         (_net, _pin) = (null, null);
         Report("");
+    }
+
+    /// <summary>Highlights everything a search turned up and brings it into view.</summary>
+    public void ShowFound(IReadOnlyList<Component> parts, IReadOnlyList<string> nets)
+    {
+        if (_board is null) return;
+        _parts.Clear();
+        _parts.AddRange(parts);
+        _found.Clear();
+        _found.UnionWith(nets);
+        (_net, _pin) = (null, null);
+        var pins = parts.SelectMany(p => p.Pins).Concat(_found.SelectMany(n => _board.Nets[n])).ToList();
+        if (pins.Count > 0 && _tuning.CenterSearchResults)
+        {
+            // Stay on this side if any of it can be seen here.
+            var side = pins.Any(p => _view.Shows(p.Side)) ? _view.BottomSide ? Side.Bottom : Side.Top : pins[0].Side;
+            Show(side, AreaOf(pins.Where(p => p.Side == Side.Both || p.Side == side)));
+        }
+        Report($"Found {parts.Count} parts and {_found.Count} nets.");
     }
 
     private void Report(string status)
@@ -275,7 +343,7 @@ public sealed class BoardView : Control
     private void Show(Side side, Core.Bounds area)
     {
         if (!_view.Shows(side)) _view.Flip();
-        _view.Focus(area);
+        _view.Focus(area, zoomOut: _tuning.PartZoomOut);
         _needsFit = false;
         ForgetHover();
     }
@@ -297,7 +365,7 @@ public sealed class BoardView : Control
         var (place, picture) = _view.BottomSide ? _bottom : _top;
         if (!_showImages) picture = null;
         if (picture is not null) DrawPicture(context, place, picture);
-        DrawOutline(context, picture is null && _fillBoard);
+        DrawOutline(context, picture is null && _fillBoard && !_tuning.SlowCpu, area);
         var visible = area.Inflate(20);
 
         var highlighted = _parts.ToHashSet();
@@ -305,14 +373,21 @@ public sealed class BoardView : Control
         {
             if (part.IsTestPads || !(_view.Shows(part.Part.Side) || highlighted.Contains(part))) continue;
             if (ScreenBox(part).Intersects(visible))
-                DrawPart(context, part, picture is null && _fillParts, highlighted.Contains(part));
+                DrawPart(context, part, picture is null && _fillParts && !_tuning.SlowCpu, highlighted.Contains(part));
         }
 
         if (_showNetWeb && _pin is not null && _net is not null && !IsGround(_net))
         {
             var from = Screen(_pin.Position.X, _pin.Position.Y);
             foreach (var other in _board.Nets[_net])
-                context.DrawLine(WebPen, from, Screen(other.Position.X, other.Position.Y));
+            {
+                var to = Screen(other.Position.X, other.Position.Y);
+                var here = _view.Shows(other.Side);
+                context.DrawLine(here ? WebPen : OtherWebPen, from, to);
+                if (here) continue;
+                var size = Math.Max(2, other.Radius * _view.Scale);
+                context.DrawEllipse(null, OtherWebPen, to, size, size);
+            }
         }
 
         if (_showPins) DrawPins(context, visible, highlighted);
@@ -334,10 +409,13 @@ public sealed class BoardView : Control
 
             var part = _board.ComponentOf(pin);
             var selected = pin == _pin;
-            var sameNet = _net is not null && pin.Net.Equals(_net, StringComparison.OrdinalIgnoreCase);
+            var sameNet = _net is not null && pin.Net.Equals(_net, StringComparison.OrdinalIgnoreCase) ||
+                          _found.Contains(pin.Net);
             // With a net selected, the other pins step back.
-            var dim = _net is not null && !sameNet;
+            var dim = (_net is not null || _found.Count > 0) && !sameNet;
             var radius = Math.Max(1.5, pin.Radius * _view.Scale);
+            if (!selected && !sameNet && !highlighted.Contains(part) && pin.Radius * _view.Scale < _tuning.MinimumPinSize)
+                continue;
             if (selected || sameNet) radius = Math.Max(radius, 6);
 
             // As in the original, pins are rings; only test pads, pin 1 and the selection are filled.
@@ -350,9 +428,11 @@ public sealed class BoardView : Control
             if (part.IsTestPads) (fill, ring) = (TestPad, TestPadPen);
             if (selected) (fill, ring, text, labelled) = (Selected, null, SelectedText, true);
             else if (sameNet) (fill, ring, text, labelled) = (SameNet, null, SameNetText, true);
-            else if (pin.Name == "A1" || pin.Number == "1" && part.Pins.Count >= 3) (fill, ring) = (PinOne, null);
+            else if (pin.Name == "A1" || pin.Number == "1" && part.Pins.Count >= _tuning.Pin1Threshold) (fill, ring) = (PinOne, null);
 
-            context.DrawEllipse(fill, ring, at, radius, radius);
+            if (_tuning.SquarePins || _tuning.SlowCpu)
+                context.DrawRectangle(fill, ring, new Rect(at.X - radius, at.Y - radius, radius * 2, radius * 2));
+            else context.DrawEllipse(fill, ring, at, radius, radius);
             if (!part.IsTestPads && part.Pins.Count > 1 && radius >= 9 && (_showPinNames || labelled))
                 DrawPinName(context, pin, at, radius, text);
         }
@@ -475,14 +555,21 @@ public sealed class BoardView : Control
     {
         var box = ScreenBox(part);
         var text = Text(part.Name, _textSize - 1, FoundText);
-        var at = new Point(box.Center.X - text.Width / 2, box.Top - text.Height - 6);
-        context.FillRectangle(FoundLabel, new Rect(at.X - 3, at.Y - 1, text.Width + 6, text.Height + 2));
+        var code = _codeOnBoard && part.Part.ManufacturerCode is { Length: > 0 } c
+            ? Text(c, _textSize - 2, FoundText)
+            : null;
+        var height = text.Height + (code?.Height ?? 0);
+        var width = Math.Max(text.Width, code?.Width ?? 0);
+        var at = new Point(box.Center.X - width / 2, box.Top - height - 6);
+        context.FillRectangle(FoundLabel, new Rect(at.X - 3, at.Y - 1, width + 6, height + 2));
         context.DrawText(text, at);
+        if (code is not null) context.DrawText(code, new Point(at.X, at.Y + text.Height));
     }
 
     private int CurrentSide => _view.BottomSide ? 1 : 0;
 
-    private static Rect NoteRect(Point at) => new(at.X + 8, at.Y - 20, 12, 12);
+    private Rect NoteRect(Point at) => new(at.X + _tuning.NoteFlagOffset,
+        at.Y - _tuning.NoteFlagOffset - _tuning.NoteFlagSize, _tuning.NoteFlagSize, _tuning.NoteFlagSize);
 
     private void DrawNotes(DrawingContext context)
     {
@@ -556,11 +643,35 @@ public sealed class BoardView : Control
             context.DrawImage(picture, new Rect(picture.Size), new Rect(0, 0, width, height));
     }
 
-    private void DrawOutline(DrawingContext context, bool filled)
+    /// <summary>Fills between separate outline lines, which have no order, by crossing them with rows.</summary>
+    private void FillSegments(DrawingContext context, Rect area)
     {
-        // Separate lines have no order to fill by, so only draw them.
+        var lines = _board!.Segments
+            .Select(s => (A: Screen(s.From.X, s.From.Y), B: Screen(s.To.X, s.To.Y)))
+            .ToList();
+        var top = Math.Max(0, lines.Min(l => Math.Min(l.A.Y, l.B.Y)));
+        var bottom = Math.Min(area.Height, lines.Max(l => Math.Max(l.A.Y, l.B.Y)));
+        var hits = new List<double>();
+        for (var y = top + 0.5; y < bottom; y += _tuning.FillSpacing)
+        {
+            hits.Clear();
+            foreach (var (a, b) in lines)
+                if (a.Y > y != b.Y > y) hits.Add(a.X + (b.X - a.X) * (y - a.Y) / (b.Y - a.Y));
+            hits.Sort();
+            // Some boards have the same line twice, which would turn inside and outside around.
+            var unique = 0;
+            for (var i = 0; i < hits.Count; i++)
+                if (unique == 0 || hits[i] - hits[unique - 1] > 0.01) hits[unique++] = hits[i];
+            for (var i = 0; i + 1 < unique; i += 2)
+                context.DrawLine(BoardFillPen, new Point(hits[i], y), new Point(hits[i + 1], y));
+        }
+    }
+
+    private void DrawOutline(DrawingContext context, bool filled, Rect area)
+    {
         if (_board!.Segments.Count >= 3)
         {
+            if (filled) FillSegments(context, area);
             foreach (var (from, to) in _board.Segments)
                 context.DrawLine(OutlinePen, Screen(from.X, from.Y), Screen(to.X, to.Y));
             return;
@@ -599,7 +710,8 @@ public sealed class BoardView : Control
         base.OnPointerPressed(e);
         var buttons = e.GetCurrentPoint(this).Properties;
         if (buttons.IsRightButtonPressed) RequestNote(e.GetPosition(this));
-        if (buttons.IsMiddleButtonPressed) Flip();
+        _pointer = e.GetPosition(this);
+        if (buttons.IsMiddleButtonPressed) Flip(e.KeyModifiers.HasFlag(KeyModifiers.Shift));
         if (!buttons.IsLeftButtonPressed) return;
         Focus();
         _pressed = _last = e.GetPosition(this);
@@ -611,6 +723,7 @@ public sealed class BoardView : Control
     {
         base.OnPointerMoved(e);
         var at = e.GetPosition(this);
+        _pointer = at;
         CursorMoved?.Invoke(_board is null ? null : _view.ToBoard(at.X, at.Y));
         if (e.Pointer.Captured != this)
         {
@@ -628,6 +741,7 @@ public sealed class BoardView : Control
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+        _pointer = null;
         CursorMoved?.Invoke(null);
         ForgetHover();
     }
@@ -654,7 +768,7 @@ public sealed class BoardView : Control
     {
         base.OnPointerWheelChanged(e);
         var at = e.GetPosition(this);
-        _view.Zoom(Math.Pow(1.2, e.Delta.Y), at.X, at.Y);
+        _view.Zoom(ZoomFactor(e.Delta.Y, e.KeyModifiers.HasFlag(KeyModifiers.Control)), at.X, at.Y);
         ForgetHover();
         e.Handled = true;
     }
@@ -670,6 +784,7 @@ public sealed class BoardView : Control
         }
         var pin = _showPins ? PinAt(at) : null;
         _pin = pin;
+        _found.Clear();
         if (pin is not null)
         {
             var owner = _board.ComponentOf(pin);
@@ -697,8 +812,8 @@ public sealed class BoardView : Control
         $"Net: {(pin.Net.Length == 0 ? "(none)" : pin.Net)}   Probe: {pin.Probe}   " +
         $"({(part.Part.ThroughHole ? "DIP" : "SMD")})";
 
-    private static FormattedText Text(string value, double size, IBrush brush) =>
-        new(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, brush);
+    private FormattedText Text(string value, double size, IBrush brush) =>
+        new(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, _face, size, brush);
 
 }
 

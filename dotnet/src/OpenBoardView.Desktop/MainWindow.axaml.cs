@@ -28,8 +28,14 @@ public partial class MainWindow : Window
     {
         (_startFile, _smokeTest) = (startFile, smokeTest);
         InitializeComponent();
+        _usualFont = FontFamily;
+        _settings.Tuning ??= new Tuning();
+        _settings.Tuning.Clamp();
+        if (_settings.WindowWidth >= MinWidth && _settings.WindowHeight >= MinHeight)
+            (Width, Height) = (_settings.WindowWidth, _settings.WindowHeight);
         BuildKeyRows();
         BuildColorRows();
+        BuildSearchColumns();
         ShowVersion();
         ShowSettings();
         View.NoteRequested += EditNote;
@@ -61,7 +67,10 @@ public partial class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
+        StopListening();
         if (_smokeTest) return;
+        if (WindowState == WindowState.Normal)
+            (_settings.WindowWidth, _settings.WindowHeight) = (ClientSize.Width, ClientSize.Height);
         if (InfoPanel.IsVisible) _settings.InfoPanelWidth = BoardArea.ColumnDefinitions[2].Width.Value;
         SaveSettings();
     }
@@ -71,6 +80,7 @@ public partial class MainWindow : Window
         base.OnOpened(e);
         UpdateBackdrop(IsActive);
         var loaded = _startFile is not null && LoadBoard(_startFile);
+        if (!_smokeTest) ListenForSearches();
         if (!_smokeTest) return;
         // Used by the build: check that the window opens and draws the board.
         DispatcherTimer.RunOnce(() =>
@@ -106,6 +116,7 @@ public partial class MainWindow : Window
             Search.ItemsSource = View.Board.PartList().Select(p => p.Name)
                 .Concat(View.Board.NetList().Select(n => n.Key)).Distinct().ToList();
             OnCancelNote(this, new RoutedEventArgs());
+            CloseSearch();
             _notes = new AnnotationStore(Path.GetFullPath(path));
             ChangeNotes(_ => { });
             LoadBoardFiles(path);
@@ -141,23 +152,30 @@ public partial class MainWindow : Window
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         // Plain keys typed into a box are text.
         if (e.Source is TextBox && !control && !alt) return;
-        var action = _keys.ActionFor(KeyName(e.Key), control, e.KeyModifiers.HasFlag(KeyModifiers.Shift), alt);
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var action = _keys.ActionFor(KeyName(e.Key), control, shift, alt);
+        // Ctrl makes moving finer and Shift changes how a flip goes, on keys that have no use of their own with them.
+        if (action is null && (control || shift) && !alt)
+        {
+            var plain = _keys.ActionFor(KeyName(e.Key), false);
+            if (plain is "Flip" or "ZoomIn" or "ZoomOut" || plain?.StartsWith("Pan") == true) action = plain;
+        }
         if (action is null) return;
 
-        const double step = 60; // pixels
+        var step = (double)_settings.Tuning.PanStep / (control ? _settings.Tuning.PanModifier : 1);
         if (action == "Open") OnOpen(this, new RoutedEventArgs());
         else if (action == "Quit") Close();
         else if (action == "Search")
         {
             Nav.SelectedIndex = 0;
-            Search.Focus();
+            OpenSearch();
         }
         else if (!BoardPage.IsVisible) return;
         else
         {
             switch (action)
             {
-                case "Flip": View.Flip(); break;
+                case "Flip": View.Flip(shift); break;
                 case "Mirror": View.Mirror(); break;
                 case "RotateCW": View.Rotate(); break;
                 case "RotateCCW": View.Rotate(-1); break;
@@ -168,13 +186,14 @@ public partial class MainWindow : Window
                 case "PanDown": View.Pan(0, -step); break;
                 case "PanLeft": View.Pan(step, 0); break;
                 case "PanRight": View.Pan(-step, 0); break;
-                case "ZoomIn": View.Zoom(1.2); break;
-                case "ZoomOut": View.Zoom(1 / 1.2); break;
+                case "ZoomIn": View.Zoom(1, control); break;
+                case "ZoomOut": View.Zoom(-1, control); break;
                 case "PartList": Nav.SelectedIndex = 1; break;
                 case "NetList": Nav.SelectedIndex = 2; break;
                 case "PdfSearch": OnPdfSearch(this, new RoutedEventArgs()); break;
                 case "Clear":
                     View.ClearSelection();
+                    CloseSearch();
                     OnCancelNote(this, new RoutedEventArgs());
                     break;
                 default: return;
@@ -284,8 +303,8 @@ public partial class MainWindow : Window
     private void OnMirror(object? sender, RoutedEventArgs e) => View.Mirror();
     private void OnFit(object? sender, RoutedEventArgs e) => View.Fit();
     private void OnRotateBack(object? sender, RoutedEventArgs e) => View.Rotate(-1);
-    private void OnZoomIn(object? sender, RoutedEventArgs e) => View.Zoom(1.2);
-    private void OnZoomOut(object? sender, RoutedEventArgs e) => View.Zoom(1 / 1.2);
+    private void OnZoomIn(object? sender, RoutedEventArgs e) => View.Zoom(1);
+    private void OnZoomOut(object? sender, RoutedEventArgs e) => View.Zoom(-1);
     private void OnClear(object? sender, RoutedEventArgs e) => View.ClearSelection();
 
     private void OnNavigate(object? sender, SelectionChangedEventArgs e)

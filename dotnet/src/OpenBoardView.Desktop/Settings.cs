@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenBoardView.Core;
 
 namespace OpenBoardView.Desktop;
 
@@ -25,6 +26,12 @@ public sealed class Settings
     /// <summary>Size of the whole interface, in percent, on top of the system's scaling.</summary>
     public int Scale { get; set; } = 100;
     public int FontSize { get; set; } = 14;
+    public Tuning Tuning { get; set; } = new();
+    public bool PdfWholeWords { get; set; } = true;
+    public bool PdfCaseSensitive { get; set; }
+    /// <summary>Zero until the window has been closed once.</summary>
+    public double WindowWidth { get; set; }
+    public double WindowHeight { get; set; }
     public bool LightBoard { get; set; }
     public bool ShowImages { get; set; } = true;
     /// <summary>Board colours that differ from the theme, as RRGGBBAA.</summary>

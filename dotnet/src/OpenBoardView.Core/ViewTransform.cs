@@ -29,10 +29,11 @@ public sealed class ViewTransform
     }
 
     /// <summary>Brings an area into view without zooming in further than <paramref name="maxScale"/>.</summary>
-    public void Focus(Bounds b, double maxScale = 1)
+    /// <param name="zoomOut">Room left around it; 1 would fill the window.</param>
+    public void Focus(Bounds b, double maxScale = 1, double zoomOut = 1.65)
     {
         Fit(b);
-        Scale = Math.Min(Scale / 1.5, maxScale);
+        Scale = Math.Min(Scale * 1.1 / zoomOut, maxScale); // Fit already leaves a tenth
     }
 
     public (double X, double Y) ToScreen(double x, double y)
@@ -64,7 +65,23 @@ public sealed class ViewTransform
         CenterY += before.Y - after.Y;
     }
 
-    public void Flip() => BottomSide = !BottomSide;
+    /// <summary>Flip top to bottom rather than left to right.</summary>
+    public bool FlipVertically { get; set; }
+
+    public void Flip()
+    {
+        BottomSide = !BottomSide;
+        if (FlipVertically) Rotate(2);
+    }
+
+    /// <summary>Flips while the board point under (x, y) stays there.</summary>
+    public void FlipAround(double x, double y)
+    {
+        var point = ToBoard(x, y);
+        Flip();
+        var (nowX, nowY) = ToScreen(point.X, point.Y);
+        Pan(x - nowX, y - nowY);
+    }
 
     public void Rotate(int quarterTurns = 1) => Rotation = ((Rotation + quarterTurns) % 4 + 4) % 4;
 

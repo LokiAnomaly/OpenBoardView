@@ -52,9 +52,7 @@ public partial class MainWindow
         }
         Add("Go to", "Show only this part", () => View.ShowPart(part));
         Add("Copy", "Copy the part and its pins", () => Copy(part));
-        Add("PDF", "Find in the PDF", () => Info.Text = _config is null
-            ? "Open a board file first."
-            : PdfLink.Search(_config.PdfPath, part.Name, _settings.SumatraPath));
+        Add("PDF", "Find in the PDF", () => PdfSearch(part.Name));
 
         var pins = part.Pins.Select(p => new PinEntry(p)).ToList();
         var list = new ListBox

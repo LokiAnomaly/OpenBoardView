@@ -6,6 +6,9 @@ Works so far:
 
 - Altium text PCB and XZZPCB files (XZZPCB needs your key).
 - A colour editor, interface scale and font size settings, and the cursor position and FPS under the board.
+- A search window for three names at once, with substring, prefix and whole-name modes and suggestions.
+- Searching the PDF with whole-word and case options, and searching the board from the PDF (`--reversesearch`).
+- The original's behaviour settings: zoom and pan steps, flip mode, pin shapes and sizes and more.
 - Light or dark board colours, your own shortcuts, and import of the original's obv.conf.
 - Background pictures per board side, and "find in PDF" with SumatraPDF.
 - BRD, BRD2, BDV, BVR, BVR3, GenCAD and panel .cad, CST, ASC, FZ and CAE files. Encrypted FZ and CAE files need
@@ -18,7 +21,26 @@ Works so far:
 - Pan, zoom, rotate and flip, recent files, drag and drop.
 - The Mica backdrop on Windows 11 while the window has the focus.
 
-Not ported: searching from the PDF back to the board (the original's DDE link), and Linux's Evince link.
+## Searching the board from the PDF
+
+`OpenBoardView --reversesearch "<name>"` hands a name to the running program, and
+`--reversesearch <file.pdf> "<name>"` to the window that has that PDF's board open. In SumatraPDF, add this to the
+advanced settings:
+
+```
+SelectionHandlers [
+  [
+    Name = Find on &board
+    Exe = "C:\Tools\OpenBoardView\OpenBoardView.exe" --reversesearch "${selection}"
+    Key = Ctrl + b
+  ]
+]
+```
+
+With Evince on Linux, selecting text after a PDF search from the board does the same.
+
+Not ported: the original's command line options other than a board file and `--reversesearch`, and its choice of
+renderer.
 
 ```
 dotnet run --project tests/OpenBoardView.Tests

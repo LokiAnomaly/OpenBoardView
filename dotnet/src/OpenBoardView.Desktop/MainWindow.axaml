@@ -123,6 +123,26 @@
           <Border Classes="card" Padding="0" Margin="0" ClipToBounds="True">
             <local:BoardView x:Name="View"/>
           </Border>
+          <Border Name="SearchPanel" Classes="card" Background="{DynamicResource SolidFill}" IsVisible="False"
+                  VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="720" Margin="12" Padding="12,8">
+            <StackPanel Spacing="8">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Close" Click="OnSearchClose"/>
+                <Button DockPanel.Dock="Right" Content="Reset" Click="OnSearchReset" Margin="0,0,8,0"/>
+                <Button DockPanel.Dock="Right" Content="Search" Click="OnSearchAll" Margin="0,0,8,0"/>
+                <TextBlock Classes="note" VerticalAlignment="Center" Text="Enter highlights all matches, Esc closes."/>
+              </DockPanel>
+              <WrapPanel>
+                <CheckBox Name="SearchPartsBox" Content="Components" IsChecked="True" Margin="0,0,12,0" IsCheckedChanged="OnSearchOption"/>
+                <CheckBox Name="SearchNetsBox" Content="Nets" IsChecked="True" Margin="0,0,12,0" IsCheckedChanged="OnSearchOption"/>
+                <CheckBox Name="DetailsBox" Content="Including details" Margin="0,0,24,0" IsCheckedChanged="OnSearchOption"/>
+                <RadioButton Name="SubstringMode" GroupName="SearchMode" Content="Substring" IsChecked="True" Margin="0,0,12,0" IsCheckedChanged="OnSearchOption"/>
+                <RadioButton Name="PrefixMode" GroupName="SearchMode" Content="Prefix" Margin="0,0,12,0" IsCheckedChanged="OnSearchOption"/>
+                <RadioButton Name="WholeMode" GroupName="SearchMode" Content="Whole" IsCheckedChanged="OnSearchOption"/>
+              </WrapPanel>
+              <Grid Name="SearchColumns" ColumnDefinitions="*,*,*" MinWidth="520"/>
+            </StackPanel>
+          </Border>
           <GridSplitter Name="InfoSplitter" Grid.Column="1" Background="Transparent" ResizeDirection="Columns"/>
           <Border Name="InfoPanel" Grid.Column="2" Classes="card" Padding="12,8" Margin="0">
             <DockPanel>
@@ -130,6 +150,8 @@
                 <TextBlock Name="BoardSummary" Classes="note" Text="No board loaded."/>
                 <CheckBox Name="ZoomNetBox" Content="Zoom on selected net" IsCheckedChanged="OnViewOption"/>
                 <CheckBox Name="PartsNetBox" Content="Select all parts on net" IsCheckedChanged="OnViewOption"/>
+                <CheckBox Name="PdfWholeBox" Content="PDF: whole words only" IsCheckedChanged="OnViewOption"/>
+                <CheckBox Name="PdfCaseBox" Content="PDF: case sensitive" IsCheckedChanged="OnViewOption"/>
               </StackPanel>
               <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Name="InfoContent" Spacing="12"/>
@@ -238,6 +260,15 @@
         </Border>
         <Border Classes="card">
           <StackPanel Spacing="8">
+            <TextBlock Text="Behaviour" FontWeight="SemiBold"/>
+            <Expander Header="Zoom, flip, pins and more" HorizontalAlignment="Stretch">
+              <StackPanel Name="BehaviourPanel" Spacing="4"/>
+            </Expander>
+            <Button Content="Restore defaults" Click="OnResetBehaviour"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
             <TextBlock Text="Shortcuts" FontWeight="SemiBold"/>
             <TextBlock Classes="note" Text="Separate several keys with commas, for example: R, Period. Add Ctrl+, Alt+ or Shift+ in front where wanted."/>
             <StackPanel Name="KeysPanel" Spacing="4"/>
@@ -252,6 +283,7 @@
           <StackPanel Spacing="8">
             <TextBlock Text="SumatraPDF" FontWeight="SemiBold"/>
             <TextBlock Classes="note" Text="Path to SumatraPDF.exe. Leave empty to look in the usual places."/>
+            <TextBlock Classes="note" Text="To search the board from the PDF, add a selection handler in SumatraPDF's advanced settings that runs: &quot;&lt;path to&gt;\OpenBoardView.exe&quot; --reversesearch &quot;${selection}&quot;"/>
             <TextBox Name="SumatraBox"/>
             <StackPanel Orientation="Horizontal" Spacing="12">
               <Button Content="Save" Click="OnSaveSumatra"/>
@@ -287,7 +319,7 @@
             </StackPanel>
           </Border>
           <Border Classes="card">
-            <TextBlock Classes="note" Text="Drag to pan and use the wheel to zoom. Click a pin to see its net, or a part to select it; hold Ctrl to select several. Middle-click flips. Right-click to add or edit a note. The keyboard shortcuts are listed under Settings. You can drop a board file on the window."/>
+            <TextBlock Classes="note" Text="Drag to pan and use the wheel to zoom. Click a pin to see its net, or a part to select it; hold Ctrl to select several. Ctrl makes zooming and panning finer. Middle-click flips. Right-click to add or edit a note. The keyboard shortcuts are listed under Settings. You can drop a board file on the window."/>
           </Border>
         </StackPanel>
       </ScrollViewer>

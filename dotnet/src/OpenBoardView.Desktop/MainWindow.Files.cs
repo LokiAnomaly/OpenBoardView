@@ -24,6 +24,7 @@ public partial class MainWindow
         }
         LoadPictures();
         BuildFilesPage();
+        ListenForPdf();
     }
 
     private void LoadPictures()
@@ -69,6 +70,7 @@ public partial class MainWindow
             if (await Pick("Choose the board's PDF", "PDF", ["*.pdf"]) is not { } file || _config is null) return;
             _config.PdfPath = file;
             SaveConfig();
+            ListenForPdf();
             BuildFilesPage();
         };
         FilesPanel.Children.Add(Card("PDF", pdf, choose));
@@ -174,10 +176,5 @@ public partial class MainWindow
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
-    private void OnPdfSearch(object? sender, RoutedEventArgs e)
-    {
-        Info.Text = _config is null
-            ? "Open a board file first."
-            : PdfLink.Search(_config.PdfPath, View.SelectedName, _settings.SumatraPath);
-    }
+    private void OnPdfSearch(object? sender, RoutedEventArgs e) => PdfSearch(View.SelectedName);
 }

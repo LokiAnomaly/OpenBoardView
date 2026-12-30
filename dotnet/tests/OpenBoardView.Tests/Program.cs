@@ -200,4 +200,56 @@ Check("colours are written as in obv.conf", BoardColors.TryParse(BoardColors.For
 Check("position is shown in inches and millimetres",
     Readout.Position(1000, -500) == "Position: 1.000\", -0.500\" (25.40, -12.70 mm)");
 
+{
+    var demo = new Board(BoardLoader.Load(Path.Combine(samples, "demo.brd2")));
+    var part = demo.PartList()[0];
+    Check("search finds a part by substring, prefix and whole name",
+        Searcher.Parts(demo, part.Name[^1..], SearchMode.Substring, false).Contains(part) &&
+        Searcher.Parts(demo, part.Name[..1], SearchMode.Prefix, false).Contains(part) &&
+        Searcher.Parts(demo, part.Name.ToLowerInvariant(), SearchMode.Whole, false).SequenceEqual([part]) &&
+        Searcher.Parts(demo, "", SearchMode.Substring, false).Count == 0);
+    var net = demo.NetList()[0].Key;
+    Check("search finds a net", Searcher.Nets(demo, net, SearchMode.Whole, false).SequenceEqual([net]));
+}
+Check("close names are suggested, the closest first",
+    Searcher.Suggest(["PP3V3_S0", "PP3V4_S0", "PP5V_S0", "GND"], "pp3v4").SequenceEqual(["PP3V4_S0", "PP3V3_S0"]) &&
+    Searcher.Suggest(["GND"], "XYZ123").Count == 0);
+{
+    var turning = new ViewTransform { FlipVertically = true };
+    turning.Resize(800, 600);
+    turning.CenterOn(0, 0);
+    var before = turning.ToScreen(10, 20);
+    turning.Flip();
+    var after = turning.ToScreen(10, 20);
+    Check("flipping upside down keeps left and right", turning.BottomSide && after.X == before.X && after.Y == 600 - before.Y);
+    turning.FlipAround(100, 50);
+    var point = turning.ToBoard(100, 50);
+    turning.FlipAround(100, 50);
+    var still = turning.ToScreen(point.X, point.Y);
+    Check("flipping around the pointer keeps that point", Math.Abs(still.X - 100) < 1e-6 && Math.Abs(still.Y - 50) < 1e-6);
+}
+{
+    var tuning = new Tuning();
+    var count = tuning.Import(new Dictionary<string, string>
+    {
+        ["zoomFactor"] = "0.5", ["flipMode"] = "1", ["pinShapeSquare"] = "true", ["panModifier"] = "0", ["other"] = "1",
+    });
+    Check("behaviour settings are read from obv.conf", count == 4 && tuning.ZoomStep == 41 && tuning.FlipAroundPointer &&
+        tuning.SquarePins && tuning.PanModifier == 1);
+}
+Check("GVariant strings round trip", GVariant.FirstString("x.SelectionChanged (" + GVariant.Quote("a'b\\c") + ",)") == "a'b\\c" &&
+    GVariant.FirstString("(':1.5',)") == ":1.5" && GVariant.FirstString("()") is null);
+{
+    var name = SearchPipe.Name(null, "obv-test-" + Environment.ProcessId);
+    var received = new TaskCompletionSource<string>();
+    using var stop = new CancellationTokenSource();
+    var listening = SearchPipe.Listen(name, t => received.TrySetResult(t), stop.Token);
+    Check("a reverse search reaches the running program", SearchPipe.Send(name, "R12 Ω") &&
+        received.Task.Wait(5000) && received.Task.Result == "R12 Ω");
+    stop.Cancel();
+    Check("the listener stops", listening.Wait(5000));
+    Check("a board's PDF has its own pipe", SearchPipe.Name("a.pdf") != SearchPipe.Name("b.pdf") &&
+        SearchPipe.Name("a.pdf") == SearchPipe.Name(Path.GetFullPath("a.pdf")));
+}
+
 return failed == 0 ? 0 : 1;

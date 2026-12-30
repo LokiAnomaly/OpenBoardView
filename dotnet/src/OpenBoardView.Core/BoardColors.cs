@@ -36,6 +36,7 @@ public static class BoardColors
         ("pinSelectedColor", 0x00ff00ff, 0x008800ff),
         ("pinSameNetFillColor", 0x9999ffff, 0x9999ffff),
         ("pinNetWebColor", 0xff888888, 0xff0000aa),
+        ("pinNetWebOSColor", 0x8888ff88, 0x0000ff33),
         ("annotationBoxColor", 0xcccc22ff, 0xff0000aa),
         ("annotationStalkColor", 0xffffffff, 0x000000ff),
     ];

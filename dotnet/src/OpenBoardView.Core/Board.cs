@@ -38,7 +38,7 @@ public sealed class Board
         Nets = file.Pins.Where(p => IsConnected(p.Net)).ToLookup(p => p.Net, StringComparer.OrdinalIgnoreCase);
 
         Segments = file.Segments;
-        Outline = file.Outline;
+        Outline = UprightOutline(file.Outline, file.Pins);
         if (Outline.Count < 3 && Segments.Count < 3)
         {
             var b = Bounds.Of(file.Pins.Select(p => p.Position).ToList());
@@ -54,6 +54,57 @@ public sealed class Board
     public IReadOnlyList<Component> Components { get; }
     public ILookup<string, Pin> Nets { get; }
     public Bounds Bounds { get; }
+
+    /// <summary>
+    /// Some BRD2 files have their outline upside down. As the original does, turn it over if fewer pins
+    /// fall outside it that way.
+    /// </summary>
+    private static IReadOnlyList<BoardPoint> UprightOutline(IReadOnlyList<BoardPoint> outline, IReadOnlyList<Pin> pins)
+    {
+        if (outline.Count < 3) return outline;
+        var top = outline.Max(p => p.Y);
+        var turned = outline.Select(p => new BoardPoint(p.X, top - p.Y)).ToList();
+        var outside = CountOutside(outline, pins);
+        return outside > 0 && outside > CountOutside(turned, pins) ? turned : outline;
+    }
+
+    /// <summary>Pins with an even number of outline crossings both to the left and to the right.</summary>
+    private static int CountOutside(IReadOnlyList<BoardPoint> outline, IReadOnlyList<Pin> pins)
+    {
+        // The outline can hold several loops one after another: the step from one to the next is not an edge.
+        var edges = new List<(BoardPoint A, BoardPoint B)>();
+        var start = outline[0];
+        var first = true;
+        for (var i = 0; i < outline.Count - 1; i++)
+        {
+            BoardPoint a = outline[i], b = outline[i + 1];
+            if (a == b) continue;
+            edges.Add((a, b));
+            if (!first && b == start && i < outline.Count - 2)
+            {
+                start = outline[i + 2];
+                first = true;
+                i++;
+            }
+            else first = false;
+        }
+
+        var outside = 0;
+        foreach (var pin in pins)
+        {
+            var at = pin.Position;
+            int left = 0, right = 0;
+            foreach (var (a, b) in edges)
+            {
+                if (!(a.Y > at.Y && b.Y < at.Y || a.Y < at.Y && b.Y > at.Y)) continue;
+                var x = a.X + (double)(b.X - a.X) * (at.Y - a.Y) / (b.Y - a.Y);
+                if (x > at.X) right++;
+                else if (x < at.X) left++;
+            }
+            if (left % 2 == 0 && right % 2 == 0) outside++;
+        }
+        return outside;
+    }
 
     public static bool IsConnected(string net) =>
         net.Length > 0 && !net.StartsWith("UNCONNECTED", StringComparison.Ordinal);

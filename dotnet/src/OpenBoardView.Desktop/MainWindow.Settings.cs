@@ -21,6 +21,7 @@ public partial class MainWindow
         SumatraBox.Text = _settings.SumatraPath;
         LightBox.IsChecked = _settings.LightBoard;
         ShowSizes();
+        ShowBehaviour();
         ShowViewOptions();
         SetSidebar(_settings.SidebarCollapsed);
         ApplyColors();
@@ -154,6 +155,8 @@ public partial class MainWindow
         PositionBox.IsChecked = _settings.ShowPosition;
         FpsBox.IsChecked = _settings.ShowFps;
         ZoomNetBox.IsChecked = _settings.ZoomOnNet;
+        PdfWholeBox.IsChecked = _settings.PdfWholeWords;
+        PdfCaseBox.IsChecked = _settings.PdfCaseSensitive;
         PartsNetBox.IsChecked = _settings.PartsOnNet;
         _showingOptions = false;
         ApplyViewOptions();
@@ -175,6 +178,8 @@ public partial class MainWindow
         _settings.ShowFps = FpsBox.IsChecked == true;
         _settings.ZoomOnNet = ZoomNetBox.IsChecked == true;
         _settings.PartsOnNet = PartsNetBox.IsChecked == true;
+        _settings.PdfWholeWords = PdfWholeBox.IsChecked == true;
+        _settings.PdfCaseSensitive = PdfCaseBox.IsChecked == true;
         ApplyViewOptions();
         if (SaveSettings() is { } error) Info.Text = error;
     }
@@ -192,6 +197,7 @@ public partial class MainWindow
         View.ZoomOnNet = _settings.ZoomOnNet;
         View.PartsOnNet = _settings.PartsOnNet;
         ShowInfoPanel(_settings.ShowInfoPanel);
+        View.ShowCodeOnBoard = !_settings.ShowInfoPanel;
         CountFrames(_settings.ShowFps);
         ShowReadout();
     }
@@ -333,6 +339,14 @@ public partial class MainWindow
             sizes = true;
         }
         if (sizes) taken.Add("sizes");
+
+        if (_settings.Tuning.Import(values) > 0) taken.Add("behaviour");
+        if (int.TryParse(Value("windowX"), out var width) && int.TryParse(Value("windowY"), out var height) &&
+            width >= MinWidth && height >= MinHeight)
+        {
+            (Width, Height) = (width, height);
+            taken.Add("window size");
+        }
 
         if (Value("pdfSoftwarePath") is { Length: > 0 } sumatra)
         {
