@@ -17,6 +17,15 @@
           <SolidColorBrush x:Key="CardStroke" Color="#0F000000"/>
           <SolidColorBrush x:Key="SubtleFill" Color="#09000000"/>
           <SolidColorBrush x:Key="SecondaryText" Color="#9E000000"/>
+          <!-- Collapsible boxes let the backdrop through, like the cards around them. -->
+          <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#09000000"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#B3FFFFFF"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#09000000"/>
+          <SolidColorBrush x:Key="ExpanderContentBackground" Color="#00000000"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#0F000000"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#0F000000"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="#0F000000"/>
+          <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#0F000000"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="SolidFill" Color="#FF202020"/>
@@ -24,6 +33,15 @@
           <SolidColorBrush x:Key="CardStroke" Color="#19000000"/>
           <SolidColorBrush x:Key="SubtleFill" Color="#0FFFFFFF"/>
           <SolidColorBrush x:Key="SecondaryText" Color="#C5FFFFFF"/>
+          <!-- Collapsible boxes let the backdrop through, like the cards around them. -->
+          <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#0FFFFFFF"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#0DFFFFFF"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#0FFFFFFF"/>
+          <SolidColorBrush x:Key="ExpanderContentBackground" Color="#00000000"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#19000000"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#19000000"/>
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="#19000000"/>
+          <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#19000000"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -59,6 +77,7 @@
       <Setter Property="FontFamily" Value="{StaticResource GlyphFont}"/>
       <Setter Property="FontSize" Value="{DynamicResource GlyphFontSize}"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource CardFill}"/>

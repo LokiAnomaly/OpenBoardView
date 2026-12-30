@@ -100,8 +100,15 @@ public partial class MainWindow : Window
             using var reader = new StreamReader(program.GetManifestResourceStream(name)!);
             return reader.ReadToEnd();
         }
-        LicenseText.Text = $"{Read("NOTICE.md")}\n\n{Read("LICENSE")}";
+        // The notice is written in Markdown; show it without the markup.
+        var notice = string.Join("\n", Read("NOTICE.md").ReplaceLineEndings("\n").Split('\n')
+            .Where(line => line != "```")
+            .Select(line => line.TrimStart('#', ' ').Replace("`", "")));
+        LicenseText.Text = $"{notice}\n\n{Read("LICENSE")}";
     }
+
+    private async void OnOpenRepository(object? sender, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(new Uri("https://github.com/LokiAnomaly/OpenBoardView"));
 
     private void UpdateBackdrop(bool active)
     {
