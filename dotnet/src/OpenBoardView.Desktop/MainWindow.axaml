@@ -103,6 +103,7 @@
                     <StackPanel>
                       <TextBlock Classes="note" Text="Labels" Margin="0,0,0,4"/>
                       <CheckBox Name="PartNamesBox" Content="Part names" IsCheckedChanged="OnViewOption"/>
+                      <CheckBox Name="HighlightNamesBox" Content="Highlight all part names" IsCheckedChanged="OnViewOption"/>
                       <CheckBox Name="PinNamesBox" Content="Pin names" IsCheckedChanged="OnViewOption"/>
                       <CheckBox Name="NotesBox" Content="Notes" IsCheckedChanged="OnViewOption"/>
                     </StackPanel>
@@ -159,9 +160,9 @@
             </StackPanel>
           </Border>
           <GridSplitter Name="InfoSplitter" Grid.Column="1" Background="Transparent" ResizeDirection="Columns"/>
-          <Border Name="InfoPanel" Grid.Column="2" Classes="card" Padding="12,8" Margin="0">
+          <Border Name="InfoPanel" Grid.Column="2" Classes="card" Padding="12,8,3,8" Margin="0">
             <DockPanel>
-              <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,8">
+              <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,9,8">
                 <TextBlock Name="BoardSummary" Classes="note" Text="No board loaded."/>
                 <CheckBox Name="ZoomNetBox" Content="Zoom on selected net" IsCheckedChanged="OnViewOption"/>
                 <CheckBox Name="PartsNetBox" Content="Select all parts on net" IsCheckedChanged="OnViewOption"/>
@@ -169,7 +170,7 @@
                 <CheckBox Name="PdfCaseBox" Content="PDF: case sensitive" IsCheckedChanged="OnViewOption"/>
               </StackPanel>
               <ScrollViewer Name="InfoScroll" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Name="InfoContent" Spacing="12" VerticalAlignment="Top"/>
+                <StackPanel Name="InfoContent" Spacing="12" VerticalAlignment="Top" Margin="0,0,9,0"/>
               </ScrollViewer>
             </DockPanel>
           </Border>
@@ -194,16 +195,16 @@
         </Border>
       </DockPanel>
 
-      <ScrollViewer Name="FilesPage" IsVisible="False">
-        <StackPanel>
+      <ScrollViewer Name="FilesPage" IsVisible="False" Margin="0,0,-24,0">
+        <StackPanel Margin="0,0,16,0">
           <TextBlock Classes="title" Text="Images &amp; PDF"/>
           <TextBlock Name="FilesNote" Classes="note" Margin="0,0,0,8" Text="Open a board file first."/>
           <StackPanel Name="FilesPanel"/>
         </StackPanel>
       </ScrollViewer>
 
-      <ScrollViewer Name="SettingsPage" IsVisible="False">
-      <StackPanel>
+      <ScrollViewer Name="SettingsPage" IsVisible="False" Margin="0,0,-24,0">
+      <StackPanel Margin="0,0,16,0">
         <TextBlock Classes="title" Text="Settings"/>
         <Border Classes="card">
           <StackPanel Spacing="8">
@@ -311,8 +312,8 @@
       </StackPanel>
       </ScrollViewer>
 
-      <ScrollViewer Name="AboutPage" IsVisible="False">
-        <StackPanel>
+      <ScrollViewer Name="AboutPage" IsVisible="False" Margin="0,0,-24,0">
+        <StackPanel Margin="0,0,16,0">
           <TextBlock Classes="title" Text="About"/>
           <Border Classes="card">
             <StackPanel Orientation="Horizontal" Spacing="16">

@@ -148,6 +148,7 @@ public partial class MainWindow
         PinsBox.IsChecked = _settings.ShowPins;
         PinNamesBox.IsChecked = _settings.ShowPinNames;
         PartNamesBox.IsChecked = _settings.ShowPartNames;
+        HighlightNamesBox.IsChecked = _settings.HighlightPartNames;
         ImageBox.IsChecked = _settings.ShowImages;
         FillBoardBox.IsChecked = _settings.FillBoard;
         FillPartsBox.IsChecked = _settings.FillParts;
@@ -170,6 +171,7 @@ public partial class MainWindow
         _settings.ShowPins = PinsBox.IsChecked == true;
         _settings.ShowPinNames = PinNamesBox.IsChecked == true;
         _settings.ShowPartNames = PartNamesBox.IsChecked == true;
+        _settings.HighlightPartNames = HighlightNamesBox.IsChecked == true;
         _settings.ShowImages = ImageBox.IsChecked == true;
         _settings.FillBoard = FillBoardBox.IsChecked == true;
         _settings.FillParts = FillPartsBox.IsChecked == true;
@@ -191,6 +193,7 @@ public partial class MainWindow
         View.ShowPins = _settings.ShowPins;
         View.ShowPinNames = _settings.ShowPinNames;
         View.ShowPartNames = _settings.ShowPartNames;
+        View.HighlightPartNames = _settings.HighlightPartNames;
         View.ShowImages = _settings.ShowImages;
         View.FillBoard = _settings.FillBoard;
         View.FillParts = _settings.FillParts;

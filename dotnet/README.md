@@ -17,6 +17,7 @@ Works so far:
 - Mirroring, the net web, and keyboard controls.
 - Part outlines, part and net lists, finding a part or net by name, selecting a pin to show its net.
 - An info panel with the selected parts and their pins, pin names on the board, hover details and view switches.
+- A switch to highlight all part names (View ▾).
 - A menu that folds down to icons.
 - Pan, zoom, rotate and flip, recent files, drag and drop.
 - The Mica backdrop on Windows 11 while the window has the focus.

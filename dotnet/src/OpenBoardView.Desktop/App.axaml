@@ -138,7 +138,18 @@
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
 
-    <!-- Windows 11 scroll bars: a thin rounded thumb that widens under the pointer -->
+    <!-- Windows 11 scroll bars, always out: each takes a strip of its own beside the content, never over it. -->
+    <Style Selector="ScrollViewer">
+      <Setter Property="AllowAutoHide" Value="False"/>
+    </Style>
+    <Style Selector="ListBox">
+      <Setter Property="ScrollViewer.AllowAutoHide" Value="False"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="ScrollViewer.AllowAutoHide" Value="False"/>
+    </Style>
+
+    <!-- A rounded thumb with arrows at both ends; no track of its own, so Mica shows through. -->
     <Style Selector="ScrollBar /template/ Thumb">
       <Setter Property="RenderTransform" Value="none"/>
     </Style>

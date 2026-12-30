@@ -13,6 +13,7 @@ public sealed class Settings
     public bool ShowPins { get; set; } = true;
     public bool ShowPinNames { get; set; } = true;
     public bool ShowPartNames { get; set; } = true;
+    public bool HighlightPartNames { get; set; }
     public bool ShowNotes { get; set; } = true;
     public bool FillParts { get; set; } = true;
     public bool FillBoard { get; set; } = true;

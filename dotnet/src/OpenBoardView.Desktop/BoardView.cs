@@ -153,6 +153,9 @@ public sealed class BoardView : Control
     public bool ShowPins { get => _showPins; set { _showPins = value; InvalidateVisual(); } }
     public bool ShowPinNames { get => _showPinNames; set { _showPinNames = value; InvalidateVisual(); } }
     public bool ShowPartNames { get => _showPartNames; set { _showPartNames = value; InvalidateVisual(); } }
+    private bool _highlightNames;
+    /// <summary>Every part's name on the highlight colour, also where it would otherwise be too small to show.</summary>
+    public bool HighlightPartNames { get => _highlightNames; set { _highlightNames = value; InvalidateVisual(); } }
     public bool ShowNetWeb { get => _showNetWeb; set { _showNetWeb = value; InvalidateVisual(); } }
     public bool ShowNotes { get => _showNotes; set { _showNotes = value; InvalidateVisual(); } }
     public bool FillParts { get => _fillParts; set { _fillParts = value; InvalidateVisual(); } }
@@ -391,7 +394,7 @@ public sealed class BoardView : Control
         }
 
         if (_showPins) DrawPins(context, visible, highlighted);
-        if (_showPartNames) DrawPartNames(context, visible, highlighted);
+        if (_showPartNames || _highlightNames) DrawPartNames(context, visible, highlighted);
         foreach (var part in _parts)
             if (_view.Shows(part.Part.Side)) DrawLabel(context, part);
         if (_showNotes) DrawNotes(context);
@@ -460,6 +463,7 @@ public sealed class BoardView : Control
     }
 
     private const double LabelSize = 20;
+    private const double SmallestHighlighted = 8;
 
     /// <summary>Text is laid out once and scaled when drawn, since there can be thousands of pins.</summary>
     private FormattedText Label(string value, IBrush brush)
@@ -482,14 +486,15 @@ public sealed class BoardView : Control
         {
             if (part.IsTestPads || highlighted.Contains(part) || !_view.Shows(part.Part.Side)) continue;
             var box = ScreenBox(part);
-            if (!box.Intersects(visible) || box.Width < 14 || box.Height < 7) continue;
-            var label = Label(part.Name, PartText);
+            if (!box.Intersects(visible) || !_highlightNames && (box.Width < 14 || box.Height < 7)) continue;
+            var label = Label(part.Name, _highlightNames ? FoundText : PartText);
             // Names run along the part: tall parts get theirs turned a quarter.
             var turned = box.Height > box.Width * 1.3;
             var (along, across) = turned ? (box.Height, box.Width) : (box.Width, box.Height);
             var scale = Math.Min(along * 0.7 / label.Width, across * 0.7 / label.Height);
             scale = Math.Min(scale, 96 / LabelSize);
-            if (scale * LabelSize < 6) continue;
+            if (_highlightNames) scale = Math.Max(scale, SmallestHighlighted / LabelSize);
+            else if (scale * LabelSize < 6) continue;
             var place = Matrix.CreateTranslation(-label.Width / 2, -label.Height / 2) *
                         Matrix.CreateScale(scale, scale) *
                         Matrix.CreateRotation(turned ? -Math.PI / 2 : 0) *
@@ -497,7 +502,11 @@ public sealed class BoardView : Control
             // Big names lie across pins, so they are faint.
             using (context.PushOpacity(scale * LabelSize > 24 ? 0.4 : 1))
             using (context.PushTransform(place))
+            {
+                if (_highlightNames)
+                    context.FillRectangle(FoundLabel, new Rect(-2, 0, label.Width + 4, label.Height));
                 context.DrawText(label, default);
+            }
         }
     }
 
