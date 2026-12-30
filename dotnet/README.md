@@ -15,6 +15,7 @@ Works so far:
   inner layers are not shown.
 - KiCad (.kicad_pcb) boards, and Eagle (.brd) boards saved as XML, which is Eagle 6 and later. Pads, nets and the
   board outline are shown, but not traces, vias or copper areas.
+- BoardView (.bv) files, which are Access 2000 or later databases. Access 97 ones are not supported.
 - BRD, BRD2, BDV, BVR, BVR3, GenCAD and panel .cad, CST, ASC, FZ and CAE files. Encrypted FZ and CAE files need
   your key, entered under Settings.
 - Notes on a board (right-click), stored like the original's, so existing ones show up.

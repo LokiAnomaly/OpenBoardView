@@ -34,6 +34,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+The reader for BoardView (.bv) files (`src/OpenBoardView.Core/Formats/BvReader.cs` and `JetDatabase.cs`) is ported
+from https://github.com/IamMrCupp/OpenBoardView, branch `feat/bv-import`, under the MIT licence above.
+
 The reader for Tebo-ICT View (.tvw) files (`src/OpenBoardView.Core/Formats/TvwParser.cs`) is ported from
 eagleview, https://github.com/nitrocaster/eagleview, which is distributed under the following licence:
 

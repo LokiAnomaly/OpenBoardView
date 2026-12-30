@@ -319,4 +319,12 @@ Check("long lists keep a useful height without room", SpaceShare.Split(100, [500
         eagle.Pins[2].Side == OpenBoardView.Core.Side.Bottom && new Board(eagle).Bounds is { Width: >= 1248 and <= 1250, Height: 500 });
 }
 
+{
+    var bv = BoardLoader.Load(Path.Combine(samples, "demo.bv"));
+    Check("BV parts, pins and test pads", bv.Parts.Count == 5 && bv.Pins.Count == 14 && bv.Nails.Count == 2 && bv.Outline.Count == 5);
+    Check("BV fields, inches to mil and Unicode names",
+        bv.Pins[0] is { Position: { X: 10, Y: 500 }, Net: "Ω_NET", Name: "A1", Number: "1", Side: OpenBoardView.Core.Side.Top } &&
+        bv.Pins[4].Side == OpenBoardView.Core.Side.Both && bv.Parts[1].Side == OpenBoardView.Core.Side.Bottom);
+}
+
 return failed == 0 ? 0 : 1;
